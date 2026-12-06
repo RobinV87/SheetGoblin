@@ -1,0 +1,98 @@
+name: SheetGoblin native beta release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (e.g. 0.1.0-beta.1)
+        required: true
+        default: '0.1.0-beta.1'
+      version_code:
+        description: Increasing Android version code
+        required: true
+        default: '40'
+permissions:
+  contents: read
+concurrency:
+  group: sheetgoblin-native-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Validate release inputs and credentials
+        env:
+          VERSION: ${{ inputs.version }}
+          CODE: ${{ inputs.version_code }}
+          ENGINE: ${{ secrets.GOBLINENGINE_TOKEN }}
+          KEYSTORE: ${{ secrets.SHEETGOBLIN_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SHEETGOBLIN_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SHEETGOBLIN_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SHEETGOBLIN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          [[ "$CODE" =~ ^[1-9][0-9]{0,8}$ ]] && (( CODE >= 40 ))
+          for key in ENGINE KEYSTORE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!key}" ]]; then echo "::error::Missing required credential: $key"; exit 1; fi
+          done
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/sheetgoblin.jks"
+      - name: Build and test engine-enabled release
+        env:
+          VERSION: ${{ inputs.version }}
+          CODE: ${{ inputs.version_code }}
+          GOBLINENGINE_USER: ${{ github.repository_owner }}
+          GOBLINENGINE_TOKEN: ${{ secrets.GOBLINENGINE_TOKEN }}
+          SHEETGOBLIN_KEYSTORE: ${{ runner.temp }}/sheetgoblin.jks
+          SHEETGOBLIN_STORE_PASSWORD: ${{ secrets.SHEETGOBLIN_STORE_PASSWORD }}
+          SHEETGOBLIN_KEY_ALIAS: ${{ secrets.SHEETGOBLIN_KEY_ALIAS }}
+          SHEETGOBLIN_KEY_PASSWORD: ${{ secrets.SHEETGOBLIN_KEY_PASSWORD }}
+        run: gradle -p native -PgoblinEnginePilot=true -PreleaseVersionCode="$CODE" -PreleaseVersionName="$VERSION" :app:testReleaseUnitTest :app:assembleRelease
+      - name: Verify signature and package
+        env:
+          VERSION: ${{ inputs.version }}
+          CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          APK=native/app/build/outputs/apk/release/app-release.apk
+          TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" "dist/SheetGoblin-$VERSION.apk"
+          cd dist
+          sha256sum "SheetGoblin-$VERSION.apk" > SHA256SUMS.txt
+          zip "SheetGoblin-$VERSION.zip" "SheetGoblin-$VERSION.apk" SHA256SUMS.txt
+          printf '{"version":"%s","versionCode":%s,"apk":"SheetGoblin-%s.apk","zip":"SheetGoblin-%s.zip"}\n' "$VERSION" "$CODE" "$VERSION" "$VERSION" > release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sheetgoblin-release
+          path: dist/
+          if-no-files-found: error
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sheetgoblin.jks"
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sheetgoblin-release
+          path: dist
+      - name: Create draft prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "native-v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "SheetGoblin $VERSION" --notes "Native beta. Back up characters before updating. Review and test the signed APK before publishing."
