@@ -10,7 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import kotlinx.coroutines.Dispatchers
@@ -22,18 +23,18 @@ class MainActivity : ComponentActivity() {
  private val db by lazy { Room.databaseBuilder(applicationContext, SheetDatabase::class.java, "sheetgoblin.db").build() }
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFE0AE65))) { Screen() } }
+  setContent { SheetTheme { Screen() } }
  }
  @Composable private fun Screen() {
   val dao = remember { db.characters() }
   val rows by dao.observe().collectAsState(initial = emptyList())
   val scope = rememberCoroutineScope()
   var message by remember { mutableStateOf("") }
-  var selected by remember { mutableStateOf<String?>(null) }
-  var journalOpen by remember { mutableStateOf(false) }
-  var spellbookOpen by remember { mutableStateOf(false) }
-  var inventoryOpen by remember { mutableStateOf(false) }
-  var editing by remember { mutableStateOf(false) }
+  var selected by rememberSaveable { mutableStateOf<String?>(null) }
+  var journalOpen by rememberSaveable { mutableStateOf(false) }
+  var spellbookOpen by rememberSaveable { mutableStateOf(false) }
+  var inventoryOpen by rememberSaveable { mutableStateOf(false) }
+  var editing by rememberSaveable { mutableStateOf(false) }
   var busy by remember { mutableStateOf(false) }
   var name by remember { mutableStateOf("") }
   val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -77,10 +78,18 @@ class MainActivity : ComponentActivity() {
   }
   Surface(Modifier.fillMaxSize()) {
    Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text("SheetGoblin", style = MaterialTheme.typography.headlineLarge)
-    Text("Native preview · local character vault")
+
     val active = rows.firstOrNull { it.id == selected }
+    BackHandler(enabled=active!=null&&!busy){ when { editing->editing=false; journalOpen->journalOpen=false; spellbookOpen->spellbookOpen=false; inventoryOpen->inventoryOpen=false; else->selected=null } }
     if(active != null) {
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(active.name,style=MaterialTheme.typography.titleLarge);TextButton(enabled=!busy,onClick={selected=null;editing=false;inventoryOpen=false;spellbookOpen=false;journalOpen=false}){Text("Vault")}}
+     if(!editing) NavigationBar(containerColor=MaterialTheme.colorScheme.surface){
+      listOf("Play","Gear","Magic","Journal").forEachIndexed{index,label->
+       val current=when{journalOpen->3;spellbookOpen->2;inventoryOpen->1;else->0}
+       NavigationBarItem(selected=current==index,onClick={if(!busy){inventoryOpen=index==1;spellbookOpen=index==2;journalOpen=index==3}},icon={Text(listOf("⚔","▣","✦","▤")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)},enabled=!busy)
+      }
+     }
+     Box(Modifier.weight(1f).fillMaxWidth()){
      if(editing) CharacterEditor(active, onSave = { updated ->
       scope.launch {
        try { dao.update(updated); editing = false; message = "Character saved" }
@@ -101,7 +110,11 @@ class MainActivity : ComponentActivity() {
        try { dao.update(updated) } catch(e:Exception) { message=e.message ?: "Save failed" } finally { busy=false }
       } }
      },onEdit={editing=true},onBack={selected=null},onInventory={inventoryOpen=true},onSpellbook={spellbookOpen=true},onJournal={journalOpen=true})
+     }
     } else {
+     Text("SheetGoblin",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)
+     Text("Character vault · ${rows.size} adventurers")
+     SectionTitle("Create or import")
      OutlinedTextField(name, { name = it }, label = { Text("Character name") }, singleLine = true)
      Button(enabled = name.trim().length in 1..120, onClick = {
       val n = name.trim()
@@ -123,7 +136,7 @@ class MainActivity : ComponentActivity() {
       OutlinedButton(onClick = { zipExporter.launch("sheetgoblin-backup.zip") }) { Text("Backup ZIP") }
      }
      LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      items(rows, key = { it.id }) { row -> Card(onClick = { selected = row.id; editing = false; inventoryOpen = false; spellbookOpen = false; journalOpen = false }, modifier = Modifier.fillMaxWidth()) { Text(row.name, Modifier.padding(16.dp)) } }
+      items(rows, key = { it.id }) { row -> Card(onClick = { selected = row.id; editing = false; inventoryOpen = false; spellbookOpen = false; journalOpen = false }, modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){val c=remember(row.payload){runCatching{JSONObject(row.payload).getJSONObject("character")}.getOrDefault(JSONObject())};val p=c.optJSONObject("sheet")?:c;Text(row.name,style=MaterialTheme.typography.titleLarge);Text("Level ${p.optInt("level",1)} · ${p.optString("race")} ${p.optString("class")}",style=MaterialTheme.typography.bodyMedium)} } }
      }
     }
     if(message.isNotEmpty()) Text(message)
