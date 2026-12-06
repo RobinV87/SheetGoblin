@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
   val scope = rememberCoroutineScope()
   var message by remember { mutableStateOf("") }
   var selected by remember { mutableStateOf<String?>(null) }
+  var journalOpen by remember { mutableStateOf(false) }
   var spellbookOpen by remember { mutableStateOf(false) }
   var inventoryOpen by remember { mutableStateOf(false) }
   var editing by remember { mutableStateOf(false) }
@@ -86,6 +87,9 @@ class MainActivity : ComponentActivity() {
        catch(e: Exception) { message = e.message ?: "Save failed" }
       }
      }, onBack = { editing = false })
+     else if(journalOpen) JournalScreen(active,busy,onChange={ updated ->
+      if(!busy) { busy=true; scope.launch { try { dao.update(updated) } catch(e:Exception) { message=e.message ?: "Save failed" } finally { busy=false } } }
+     },onBack={journalOpen=false})
      else if(spellbookOpen) SpellbookScreen(active,busy,onChange={ updated ->
       if(!busy) { busy=true; scope.launch { try { dao.update(updated) } catch(e:Exception) { message=e.message ?: "Save failed" } finally { busy=false } } }
      },onBack={spellbookOpen=false})
@@ -96,7 +100,7 @@ class MainActivity : ComponentActivity() {
       if(!busy) { busy=true; scope.launch {
        try { dao.update(updated) } catch(e:Exception) { message=e.message ?: "Save failed" } finally { busy=false }
       } }
-     },onEdit={editing=true},onBack={selected=null},onInventory={inventoryOpen=true},onSpellbook={spellbookOpen=true})
+     },onEdit={editing=true},onBack={selected=null},onInventory={inventoryOpen=true},onSpellbook={spellbookOpen=true},onJournal={journalOpen=true})
     } else {
      OutlinedTextField(name, { name = it }, label = { Text("Character name") }, singleLine = true)
      Button(enabled = name.trim().length in 1..120, onClick = {
@@ -119,7 +123,7 @@ class MainActivity : ComponentActivity() {
       OutlinedButton(onClick = { zipExporter.launch("sheetgoblin-backup.zip") }) { Text("Backup ZIP") }
      }
      LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      items(rows, key = { it.id }) { row -> Card(onClick = { selected = row.id; editing = false; inventoryOpen = false; spellbookOpen = false }, modifier = Modifier.fillMaxWidth()) { Text(row.name, Modifier.padding(16.dp)) } }
+      items(rows, key = { it.id }) { row -> Card(onClick = { selected = row.id; editing = false; inventoryOpen = false; spellbookOpen = false; journalOpen = false }, modifier = Modifier.fillMaxWidth()) { Text(row.name, Modifier.padding(16.dp)) } }
      }
     }
     if(message.isNotEmpty()) Text(message)
