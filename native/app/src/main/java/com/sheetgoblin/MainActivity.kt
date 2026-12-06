@@ -76,21 +76,12 @@ class MainActivity : ComponentActivity() {
     Text("Native preview · local character vault")
     val active = rows.firstOrNull { it.id == selected }
     if(active != null) {
-     Button(onClick = { selected = null }) { Text("All characters") }
-     val data = JSONObject(active.payload)
-     val character = data.getJSONObject("character")
-     val profile = character.optJSONObject("sheet") ?: character
-     Text(active.name, style = MaterialTheme.typography.headlineMedium)
-     Text(listOf(profile.optString("race"), profile.optString("class"), "Level " + profile.optInt("level",1)).filter { it.isNotBlank() }.joinToString(" · "))
-     val stats = profile.optJSONObject("stats")
-     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("STR","DEX","CON").forEach { Text("$it: ${stats?.optInt(it,10) ?: 10}") }
-     }
-     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("INT","WIS","CHA").forEach { Text("$it: ${stats?.optInt(it,10) ?: 10}") }
-     }
-     val hp = data.getJSONObject("inventory").optJSONObject("hp")
-     Text("HP: ${hp?.optInt("current") ?: 0} / ${hp?.optInt("max") ?: 0}")
+     CharacterEditor(active, onSave = { updated ->
+      scope.launch {
+       try { dao.update(updated); selected = null; message = "Character saved" }
+       catch(e: Exception) { message = e.message ?: "Save failed" }
+      }
+     }, onBack = { selected = null })
     } else {
      OutlinedTextField(name, { name = it }, label = { Text("Character name") }, singleLine = true)
      Button(enabled = name.trim().length in 1..120, onClick = {
