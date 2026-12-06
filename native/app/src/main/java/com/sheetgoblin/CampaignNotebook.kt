@@ -62,7 +62,7 @@ internal object NotebookRules {
     })reset()
    }){Text("Save record")}
    if(editing!=null)TextButton(onClick={reset()}){Text("Cancel edit")}
-   Text("Records (${rows.size})",style=MaterialTheme.typography.titleLarge)
+   SectionTitle("Records (${rows.size})")
   }
   items(rows.size){n->val e=rows[n];val id=e.optString("id")
    Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
