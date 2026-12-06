@@ -35,9 +35,8 @@ class MainActivity : ComponentActivity() {
    if(uri != null) scope.launch {
     try {
      val imported = withContext(Dispatchers.IO) {
-      val bytes = contentResolver.openInputStream(uri)?.use { it.readNBytes(16 * 1024 * 1024 + 1) } ?: error("Cannot open file")
-      require(bytes.size <= 16 * 1024 * 1024) { "File too large" }
-      CharacterTransfer.decode(bytes.toString(Charsets.UTF_8))
+      val json = contentResolver.openInputStream(uri)?.use { readBounded(it) } ?: error("Cannot open file")
+      CharacterTransfer.decode(json)
      }
      dao.insert(imported)
      message = "Imported ${imported.size} characters"
@@ -51,6 +50,24 @@ class MainActivity : ComponentActivity() {
      withContext(Dispatchers.IO) { contentResolver.openOutputStream(uri)?.use { it.write(data.toByteArray()) } ?: error("Cannot open destination") }
      message = "Backup exported"
     } catch(e: Exception) { message = e.message ?: "Export failed" }
+   }
+  }
+  val zipImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+   if(uri != null) scope.launch {
+    try {
+     val imported = withContext(Dispatchers.IO) { CharacterTransfer.decode(PortableBackup.read(this@MainActivity, uri)) }
+     dao.insert(imported)
+     message = "Verified backup: imported ${imported.size} characters"
+    } catch(e: Exception) { message = e.message ?: "Backup import failed" }
+   }
+  }
+  val zipExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+   if(uri != null) scope.launch {
+    try {
+     val json = CharacterTransfer.encode(dao.snapshot())
+     withContext(Dispatchers.IO) { PortableBackup.export(this@MainActivity, uri, json) }
+     message = "Verified ZIP backup exported"
+    } catch(e: Exception) { message = e.message ?: "Backup export failed" }
    }
   }
   Surface(Modifier.fillMaxSize()) {
@@ -90,6 +107,10 @@ class MainActivity : ComponentActivity() {
      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       OutlinedButton(onClick = { importer.launch(arrayOf("application/json","text/plain","application/octet-stream")) }) { Text("Import") }
       OutlinedButton(onClick = { exporter.launch("sheetgoblin-backup.json") }) { Text("Backup") }
+     }
+     if (PortableBackup.enabled) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      OutlinedButton(onClick = { zipImporter.launch(arrayOf("application/zip","application/octet-stream")) }) { Text("Restore ZIP") }
+      OutlinedButton(onClick = { zipExporter.launch("sheetgoblin-backup.zip") }) { Text("Backup ZIP") }
      }
      LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       items(rows, key = { it.id }) { row -> Card(onClick = { selected = row.id }, modifier = Modifier.fillMaxWidth()) { Text(row.name, Modifier.padding(16.dp)) } }
