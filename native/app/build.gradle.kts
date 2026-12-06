@@ -12,6 +12,7 @@ android {
  if (releaseKeystore != null) {
   signingConfigs.create("betaRelease") {
    storeFile = file(releaseKeystore)
+   storeType = "PKCS12"
    storePassword = providers.environmentVariable("SHEETGOBLIN_STORE_PASSWORD").get()
    keyAlias = providers.environmentVariable("SHEETGOBLIN_KEY_ALIAS").get()
    keyPassword = providers.environmentVariable("SHEETGOBLIN_KEY_PASSWORD").get()
