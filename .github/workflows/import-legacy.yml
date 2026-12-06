@@ -1,0 +1,72 @@
+name: Import legacy application
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: target
+      - uses: actions/checkout@v4
+        with:
+          repository: RobinV87/dnd-character-creator-android
+          ref: main
+          path: legacy
+          persist-credentials: false
+      - name: Import tracked application source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd target
+          git switch -c migration/legacy
+          git -C ../legacy archive HEAD | tar -x -C "$RUNNER_TEMP"
+          # Copy only Android project files, not old publishing workflows or binaries.
+          for f in app gradle gradlew gradlew.bat settings.gradle build.gradle gradle.properties .gitignore LICENSE LICENSE.md NOTICE; do
+            if [ -e "$RUNNER_TEMP/$f" ]; then cp -a "$RUNNER_TEMP/$f" .; fi
+          done
+          test -f app/build.gradle
+          test -f settings.gradle
+          sed -i "s/CharacterCreator/SheetGoblin/" settings.gradle
+          sed -i "s/applicationId 'nl.rsecure.charactercreator'/applicationId 'com.sheetgoblin'/" app/build.gradle
+          sed -i 's/android:label="Character Creator"/android:label="SheetGoblin"/' app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle")
+          s = p.read_text()
+          s += """
+          if (providers.gradleProperty('goblinEnginePilot').orNull == 'true') {
+              dependencyResolutionManagement.repositories {
+                  exclusiveContent {
+                      forRepository {
+                          maven {
+                              url = uri('https://maven.pkg.github.com/robinv87/goblinengine')
+                              credentials {
+                                  username = providers.environmentVariable('GOBLINENGINE_USER').orNull
+                                  password = providers.environmentVariable('GOBLINENGINE_TOKEN').orNull
+                              }
+                          }
+                      }
+                      filter { includeGroup('com.goblinengine') }
+                  }
+              }
+          }
+          """
+          p.write_text(s)
+          p = Path("app/build.gradle")
+          p.write_text(p.read_text() + """
+          if (providers.gradleProperty('goblinEnginePilot').orNull == 'true') {
+              dependencies { implementation 'com.goblinengine:goblinengine-android:0.3.2' }
+          }
+          """)
+          PY
+          # Disable legacy update installation until SheetGoblin has its own signing and release channel.
+          sed -i '/android.permission.REQUEST_INSTALL_PACKAGES/d' app/src/main/AndroidManifest.xml
+          git -C ../legacy rev-parse HEAD > LEGACY_SOURCE_COMMIT
+          git add .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Import legacy Android source and configure GoblinEngine pilot"
+          git push origin HEAD:refs/heads/migration/legacy
