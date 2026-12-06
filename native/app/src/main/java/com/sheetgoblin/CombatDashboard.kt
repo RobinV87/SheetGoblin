@@ -15,7 +15,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  fun damage(n:Int):Health { require(n>=0); return copy(current=(current-(n-temp).coerceAtLeast(0)).coerceAtLeast(0),temp=(temp-n).coerceAtLeast(0)) }
  fun heal(n:Int):Health { require(n>=0); return copy(current=(current.toLong()+n).coerceAtMost(max.toLong()).toInt()) }
 }
-@Composable internal fun CombatDashboard(record:CharacterRecord,busy:Boolean,onChange:(CharacterRecord)->Unit,onEdit:()->Unit,onBack:()->Unit) {
+@Composable internal fun CombatDashboard(record:CharacterRecord,busy:Boolean,onChange:(CharacterRecord)->Unit,onEdit:()->Unit,onBack:()->Unit,onInventory:()->Unit) {
  val root=remember(record.payload){JSONObject(record.payload)}
  val character=root.getJSONObject("character")
  val profile=character.optJSONObject("sheet")?:character
@@ -55,6 +55,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  fun contains(a:JSONArray,s:String)=(0 until a.length()).any{a.optString(it).equals(s,true)}
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick=onBack,enabled=!busy){Text("Characters")};OutlinedButton(onClick=onEdit,enabled=!busy){Text("Edit sheet")}}
+  OutlinedButton(onClick=onInventory,enabled=!busy){Text("Inventory")}
   Text(record.name,style=MaterialTheme.typography.headlineMedium)
   Text("Level $level · ${profile.optString("class")} · PB +$pb")
   Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -66,8 +67,9 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(enabled=!busy&&n!=null,onClick={setHealth(health.damage(n!!))}){Text("Damage")};Button(enabled=!busy&&n!=null,onClick={setHealth(health.heal(n!!))}){Text("Heal")}}
    OutlinedButton(enabled=!busy&&n!=null,onClick={setHealth(health.copy(temp=n!!))}){Text("Set temporary HP")}
   }}
+  Text("Effective AC: ${(ac.toIntOrNull() ?: 10)+equipmentBonus(inv)} (base + equipped bonuses)")
   Text("Combat stats",style=MaterialTheme.typography.titleLarge)
-  OutlinedTextField(ac,{ac=it},label={Text("Armor class")})
+  OutlinedTextField(ac,{ac=it},label={Text("Base armor class")})
   OutlinedTextField(speed,{speed=it},label={Text("Speed (ft)")})
   OutlinedButton(enabled=!busy&&ac.toIntOrNull()?.let{it in 0..99}==true&&speed.toIntOrNull()?.let{it in 0..999}==true,onClick={change{c,i->val p=c.optJSONObject("sheet")?:c;p.put("speed",speed.toInt());val armor=i.optJSONObject("armorClass")?:JSONObject();armor.put("value",ac.toInt());i.put("armorClass",armor)}}){Text("Save combat stats")}
   Text("Initiative ${CharacterMath.signed(mod("DEX"))}")
