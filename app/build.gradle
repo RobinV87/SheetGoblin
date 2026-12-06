@@ -1,0 +1,10 @@
+plugins { id 'com.android.application' }
+android { namespace 'nl.rsecure.charactercreator'; compileSdk 35
+ defaultConfig { applicationId 'com.sheetgoblin'; minSdk 26; targetSdk 35; versionCode 38; versionName '1.18.11' }
+}
+
+dependencies { implementation 'androidx.core:core:1.13.1' }
+
+if (providers.gradleProperty('goblinEnginePilot').orNull == 'true') {
+    dependencies { implementation 'com.goblinengine:goblinengine-android:0.3.2' }
+}
