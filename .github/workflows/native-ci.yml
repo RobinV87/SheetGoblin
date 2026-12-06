@@ -22,3 +22,13 @@ jobs:
         with:
           name: SheetGoblin-native-preview
           path: native/app/build/outputs/apk/debug/*.apk
+      - name: Compile engine runtime when credentials are available
+        env:
+          GOBLINENGINE_USER: ${{ github.repository_owner }}
+          GOBLINENGINE_TOKEN: ${{ secrets.GOBLINENGINE_TOKEN }}
+        run: |
+          if [ -n "$GOBLINENGINE_TOKEN" ]; then
+            gradle -p native -PgoblinEnginePilot=true :app:assembleDebug :app:testDebugUnitTest
+          else
+            echo "Engine build skipped: GOBLINENGINE_TOKEN not configured"
+          fi
