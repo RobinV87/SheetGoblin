@@ -93,13 +93,13 @@ internal fun equipmentBonus(i:JSONObject)=objects(i.optJSONArray("items")).filte
    };if(error.isEmpty())reset()
   }){Text("Save item")}
   if(editing!=null)TextButton(onClick={reset()}){Text("Cancel edit")}
-  Text("Storage",style=MaterialTheme.typography.titleLarge)
+  SectionTitle("Storage")
   OutlinedTextField(storageName,{storageName=it},label={Text("Storage name")})
   OutlinedTextField(cap,{cap=it},label={Text("Capacity lb (optional)")})
   val limit=cap.toDoubleOrNull()
   Button(enabled=!busy&&storageName.isNotBlank()&&(cap.isBlank()||limit!=null&&limit.isFinite()&&limit>=0),onClick={mutate{inv->array(inv,"storage").put(JSONObject().put("id",UUID.randomUUID().toString()).put("kind","storage").put("name",storageName.trim()).put("capacity",limit?:JSONObject.NULL))};storageName="";cap=""}){Text("Add external storage")}
   if(editing!=null)OutlinedButton(enabled=!busy,onClick={mutate{inv->val item=array(inv,"items").getJSONObject(editing!!);require(item.optString("bagId").isEmpty()&&item.optInt("quantity",1)==1&&locations.none{it.optString("id")==item.optString("locationId")&&it.optString("kind")=="bag"}){"Choose a single item outside a bag"};val id=UUID.randomUUID().toString();item.put("bagId",id);array(inv,"storage").put(JSONObject().put("id",id).put("kind","bag").put("name",item.optString("name")).put("capacity",limit?:JSONObject.NULL).put("fixedWeight",false))}}){Text("Register edited item as bag")}
-  Text("Currency",style=MaterialTheme.typography.titleLarge)
+  SectionTitle("Currency")
   Choice("Coin location",destination,groups.map{it to locationLabel(it)}){destination=it}
   Text(denominations.joinToString(" · "){k->"${coins(i,destination)?.optLong(k,0)?:0} $k"})
   Choice("Denomination",coin,denominations.map{it to it.uppercase()}){coin=it}

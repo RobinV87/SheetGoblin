@@ -52,7 +52,7 @@ internal object SpellMath {
   Row{listOf("INT","WIS","CHA").forEach{k->FilterChip(selected=ability==k,onClick={ability=k;mutate{it.put("nativeCastingAbility",k)}},enabled=!busy,label={Text(k)},modifier=Modifier.padding(end=4.dp))}}
   Text("Spell attack ${CharacterMath.signed(mod+pb)} · Save DC ${SpellMath.dc(mod,pb)}")
   inv.optJSONObject("concentration")?.let{active->Text("Concentrating: ${active.optString("name")}");OutlinedButton(enabled=!busy,onClick={mutate{end(it);log(it,"Ended concentration")}}){Text("End concentration")}}
-  Text("Spell slots",style=MaterialTheme.typography.titleLarge)
+  SectionTitle("Spell slots")
   slots.forEachIndexed{index,s->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
    Text("Level ${s.optInt("level")} · ${s.optInt("max")-s.optInt("used")} / ${s.optInt("max")} available"+if(s.optBoolean("regainOnShortRest"))" · Pact" else "")
    Row{TextButton(enabled=!busy&&s.optInt("used")<s.optInt("max"),onClick={mutate{val x=array(it,"spellSlots").getJSONObject(index);x.put("used",x.optInt("used")+1);it.remove("undoSpend")}}){Text("Spend")};TextButton(enabled=!busy&&s.optInt("used")>0,onClick={mutate{val x=array(it,"spellSlots").getJSONObject(index);x.put("used",x.optInt("used")-1);it.remove("undoSpend")}}){Text("Restore")};TextButton(enabled=!busy,onClick={deletion="spellSlots" to index}){Text("Remove")}}
@@ -61,7 +61,7 @@ internal object SpellMath {
   OutlinedTextField(slotMax,{slotMax=it},label={Text("Maximum slots")})
   Row{Checkbox(pact,{pact=it});Text("Recharge on short rest",Modifier.padding(top=12.dp))}
   Button(enabled=!busy&&slotLevel.toIntOrNull()?.let{it in 1..9}==true&&slotMax.toIntOrNull()?.let{it in 1..99}==true,onClick={mutate{array(it,"spellSlots").put(JSONObject().put("level",slotLevel.toInt()).put("max",slotMax.toInt()).put("used",0).put("regainOnShortRest",pact))}}){Text("Add slot pool")}
-  Text("Known spells",style=MaterialTheme.typography.titleLarge)
+  SectionTitle("Known spells")
   OutlinedTextField(query,{query=it},label={Text("Search spells")})
   Row{Checkbox(preparedOnly,{preparedOnly=it});Text("Prepared only",Modifier.padding(top=12.dp))}
   spells.forEachIndexed{index,s->if(s.optString("name").contains(query,true)&&(!preparedOnly||s.optBoolean("prepared"))){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
@@ -80,7 +80,7 @@ internal object SpellMath {
   Row{Checkbox(ritual,{ritual=it});Text("Ritual",Modifier.padding(top=12.dp));Checkbox(concentration,{concentration=it});Text("Concentration",Modifier.padding(top=12.dp))}
   Button(enabled=!busy&&name.isNotBlank()&&level.toIntOrNull()?.let{it in 0..9}==true,onClick={mutate{val a=array(it,"spells");val index=edit;val s=if(index==null)JSONObject().put("prepared",false) else a.getJSONObject(index);s.put("name",name.trim()).put("level",level.toInt()).put("description",description).put("ritual",ritual).put("concentration",concentration);if(index==null)a.put(s)};if(error.isEmpty())reset()}){Text("Save spell")}
   if(edit!=null)TextButton(onClick={reset()}){Text("Cancel edit")}
-  Text("Class resources",style=MaterialTheme.typography.titleLarge)
+  SectionTitle("Class resources")
   resources.forEachIndexed{index,r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
    val unlimited=r.isNull("max");Text("${r.optString("name")} · "+if(unlimited)"Unlimited" else "${r.optInt("remaining")} / ${r.optInt("max")}")
    Text("Recharge: ${r.optString("recharge")}")
