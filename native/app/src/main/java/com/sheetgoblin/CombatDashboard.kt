@@ -15,7 +15,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  fun damage(n:Int):Health { require(n>=0); return copy(current=(current-(n-temp).coerceAtLeast(0)).coerceAtLeast(0),temp=(temp-n).coerceAtLeast(0)) }
  fun heal(n:Int):Health { require(n>=0); return copy(current=(current.toLong()+n).coerceAtMost(max.toLong()).toInt()) }
 }
-@Composable internal fun CombatDashboard(record:CharacterRecord,busy:Boolean,onChange:(CharacterRecord)->Unit,onEdit:()->Unit,onBack:()->Unit,onInventory:()->Unit) {
+@Composable internal fun CombatDashboard(record:CharacterRecord,busy:Boolean,onChange:(CharacterRecord)->Unit,onEdit:()->Unit,onBack:()->Unit,onInventory:()->Unit,onSpellbook:()->Unit) {
  val root=remember(record.payload){JSONObject(record.payload)}
  val character=root.getJSONObject("character")
  val profile=character.optJSONObject("sheet")?:character
@@ -55,6 +55,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  fun contains(a:JSONArray,s:String)=(0 until a.length()).any{a.optString(it).equals(s,true)}
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick=onBack,enabled=!busy){Text("Characters")};OutlinedButton(onClick=onEdit,enabled=!busy){Text("Edit sheet")}}
+  OutlinedButton(onClick=onSpellbook,enabled=!busy){Text("Spellbook & resources")}
   OutlinedButton(onClick=onInventory,enabled=!busy){Text("Inventory")}
   Text(record.name,style=MaterialTheme.typography.headlineMedium)
   Text("Level $level · ${profile.optString("class")} · PB +$pb")
