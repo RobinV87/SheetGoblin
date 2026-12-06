@@ -45,14 +45,14 @@ jobs:
             if [[ -z "${!key}" ]]; then echo "::error::Missing required credential: $key"; exit 1; fi
           done
           umask 077
-          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/sheetgoblin.jks"
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/sheetgoblin.p12"
       - name: Build and test engine-enabled release
         env:
           VERSION: ${{ inputs.version }}
           CODE: ${{ inputs.version_code }}
           GOBLINENGINE_USER: ${{ github.repository_owner }}
           GOBLINENGINE_TOKEN: ${{ secrets.GOBLINENGINE_TOKEN }}
-          SHEETGOBLIN_KEYSTORE: ${{ runner.temp }}/sheetgoblin.jks
+          SHEETGOBLIN_KEYSTORE: ${{ runner.temp }}/sheetgoblin.p12
           SHEETGOBLIN_STORE_PASSWORD: ${{ secrets.SHEETGOBLIN_STORE_PASSWORD }}
           SHEETGOBLIN_KEY_ALIAS: ${{ secrets.SHEETGOBLIN_KEY_ALIAS }}
           SHEETGOBLIN_KEY_PASSWORD: ${{ secrets.SHEETGOBLIN_KEY_PASSWORD }}
@@ -79,7 +79,7 @@ jobs:
           if-no-files-found: error
       - name: Remove signing material
         if: always()
-        run: rm -f "$RUNNER_TEMP/sheetgoblin.jks"
+        run: rm -f "$RUNNER_TEMP/sheetgoblin.p12"
   draft:
     needs: build
     runs-on: ubuntu-latest
