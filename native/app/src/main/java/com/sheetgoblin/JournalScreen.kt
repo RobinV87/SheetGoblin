@@ -26,6 +26,9 @@ internal object ProgressionMath {
  val mode=c.optString("nativeProgressionMode","xp")
  val entries=root.optJSONArray("journal")?:JSONArray()
  val history=c.optJSONArray("nativeProgressionHistory")?:JSONArray()
+ var notebook by remember { mutableStateOf(false) }
+ if(notebook){CampaignNotebook(record,busy,onChange,onBack={notebook=false});return}
+ var filter by remember{mutableStateOf("All")}
  var amount by remember{mutableStateOf("")}
  var reason by remember{mutableStateOf("")}
  var title by remember{mutableStateOf("")}
@@ -55,9 +58,11 @@ internal object ProgressionMath {
    Row{Button(enabled=!busy&&n!=null&&n in 1..1000000000L&&xp<=Long.MAX_VALUE-n,onClick={mutate{_,ch->ch.put("xp",xp+n!!);historyEvent(ch,"+$n XP · $reason")};amount="";reason=""}){Text("Award XP")}
     TextButton(enabled=!busy&&n!=null&&n in 1..xp,onClick={mutate{_,ch->ch.put("xp",xp-n!!);historyEvent(ch,"-$n XP · $reason")};amount="";reason=""}){Text("Remove XP")}}
    Button(enabled=!busy&&level<20&&(mode=="milestone"||ProgressionMath.ready(level,xp)),onClick={confirmLevel=true}){Text("Advance to level ${level+1}")}
+   OutlinedButton(enabled=!busy,onClick={notebook=true}){Text("Campaign notebook")}
    Text("Private journal",style=MaterialTheme.typography.titleLarge)
    Text("Stored locally and included in full character backups.")
    OutlinedTextField(query,{query=it},label={Text("Search notes")})
+   Row{listOf("All","Session","Quest","Personal").forEach{k->TextButton(onClick={filter=k}){Text(if(filter==k)"[$k]" else k)}}}
    Text(if(editing==null)"New entry" else "Edit entry",style=MaterialTheme.typography.titleMedium)
    Row{listOf("Session","Quest","Personal").forEach{k->FilterChip(selected=kind==k,onClick={kind=k},label={Text(k)},modifier=Modifier.padding(end=4.dp))}}
    OutlinedTextField(title,{title=it},label={Text("Title (optional)")})
@@ -71,7 +76,7 @@ internal object ProgressionMath {
    if(editing!=null)TextButton(onClick={reset()}){Text("Cancel edit")}
   }
   items(entries.length()){offset->val index=entries.length()-1-offset;val e=entries.optJSONObject(index)
-   if(e!=null&&(e.optString("text")+" "+e.optString("nativeTitle")).contains(query,true)){
+   if(e!=null&&(filter=="All"||e.optString("nativeKind","Personal")==filter)&&(e.optString("text")+" "+e.optString("nativeTitle")).contains(query,true)){
     Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
      Text(e.optString("nativeTitle").ifBlank{"Journal entry"},style=MaterialTheme.typography.titleMedium)
      Text(e.optString("nativeKind","Personal")+" · "+date(e.optLong("createdAt")))
