@@ -1,0 +1,21 @@
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+rootProject.name = "SheetGoblin"
+include ':app'
+
+if (providers.gradleProperty('goblinEnginePilot').orNull == 'true') {
+    dependencyResolutionManagement.repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri('https://maven.pkg.github.com/robinv87/goblinengine')
+                    credentials {
+                        username = providers.environmentVariable('GOBLINENGINE_USER').orNull
+                        password = providers.environmentVariable('GOBLINENGINE_TOKEN').orNull
+                    }
+                }
+            }
+            filter { includeGroup('com.goblinengine') }
+        }
+    }
+}
