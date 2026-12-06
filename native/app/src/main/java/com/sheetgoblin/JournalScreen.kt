@@ -48,7 +48,7 @@ internal object ProgressionMath {
    OutlinedButton(enabled=!busy,onClick=onBack){Text("Combat dashboard")}
    Text("Journal & progression",style=MaterialTheme.typography.headlineMedium)
    if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
-   Text("Level $level · $xp XP",style=MaterialTheme.typography.titleLarge)
+   SectionTitle("Level $level · $xp XP")
    LinearProgressIndicator(progress={ProgressionMath.progress(level,xp)},modifier=Modifier.fillMaxWidth())
    Text(ProgressionMath.next(level)?.let{"${(it-xp).coerceAtLeast(0)} XP to next level"}?:"Maximum level")
    Row{listOf("xp","milestone").forEach{m->FilterChip(selected=mode==m,onClick={mutate{_,ch->ch.put("nativeProgressionMode",m)}},enabled=!busy,label={Text(m.uppercase())},modifier=Modifier.padding(end=8.dp))}}
@@ -59,7 +59,7 @@ internal object ProgressionMath {
     TextButton(enabled=!busy&&n!=null&&n in 1..xp,onClick={mutate{_,ch->ch.put("xp",xp-n!!);historyEvent(ch,"-$n XP · $reason")};amount="";reason=""}){Text("Remove XP")}}
    Button(enabled=!busy&&level<20&&(mode=="milestone"||ProgressionMath.ready(level,xp)),onClick={confirmLevel=true}){Text("Advance to level ${level+1}")}
    OutlinedButton(enabled=!busy,onClick={notebook=true}){Text("Campaign notebook")}
-   Text("Private journal",style=MaterialTheme.typography.titleLarge)
+   SectionTitle("Private journal")
    Text("Stored locally and included in full character backups.")
    OutlinedTextField(query,{query=it},label={Text("Search notes")})
    Row{listOf("All","Session","Quest","Personal").forEach{k->TextButton(onClick={filter=k}){Text(if(filter==k)"[$k]" else k)}}}
@@ -85,7 +85,7 @@ internal object ProgressionMath {
     }}
    }
   }
-  item{Text("Progression history",style=MaterialTheme.typography.titleLarge)}
+  item{SectionTitle("Progression history")}
   items(history.length()){offset->val e=history.optJSONObject(history.length()-1-offset);if(e!=null){Text(e.optString("text"));Text(date(e.optLong("createdAt")),style=MaterialTheme.typography.bodySmall)}}
  }
  if(confirmLevel)AlertDialog(onDismissRequest={confirmLevel=false},title={Text("Advance to level ${level+1}?")},text={Text("Proficiency updates automatically. Adjust HP, abilities, class features and spell slots manually after leveling.")},confirmButton={TextButton(enabled=!busy,onClick={mutate{_,ch->ch.put("level",level+1);ch.optJSONObject("sheet")?.put("level",level+1);historyEvent(ch,"Reached level ${level+1} · $mode · $reason")};confirmLevel=false;reason=""}){Text("Advance")}},dismissButton={TextButton(onClick={confirmLevel=false}){Text("Cancel")}})
