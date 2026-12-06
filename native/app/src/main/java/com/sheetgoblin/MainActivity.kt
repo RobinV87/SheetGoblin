@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
   val scope = rememberCoroutineScope()
   var message by remember { mutableStateOf("") }
   var selected by remember { mutableStateOf<String?>(null) }
+  var editing by remember { mutableStateOf(false) }
+  var busy by remember { mutableStateOf(false) }
   var name by remember { mutableStateOf("") }
   val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
    if(uri != null) scope.launch {
@@ -76,12 +78,17 @@ class MainActivity : ComponentActivity() {
     Text("Native preview · local character vault")
     val active = rows.firstOrNull { it.id == selected }
     if(active != null) {
-     CharacterEditor(active, onSave = { updated ->
+     if(editing) CharacterEditor(active, onSave = { updated ->
       scope.launch {
-       try { dao.update(updated); selected = null; message = "Character saved" }
+       try { dao.update(updated); editing = false; message = "Character saved" }
        catch(e: Exception) { message = e.message ?: "Save failed" }
       }
-     }, onBack = { selected = null })
+     }, onBack = { editing = false })
+     else CombatDashboard(active,busy,onChange={ updated ->
+      if(!busy) { busy=true; scope.launch {
+       try { dao.update(updated) } catch(e:Exception) { message=e.message ?: "Save failed" } finally { busy=false }
+      } }
+     },onEdit={editing=true},onBack={selected=null})
     } else {
      OutlinedTextField(name, { name = it }, label = { Text("Character name") }, singleLine = true)
      Button(enabled = name.trim().length in 1..120, onClick = {
@@ -104,7 +111,7 @@ class MainActivity : ComponentActivity() {
       OutlinedButton(onClick = { zipExporter.launch("sheetgoblin-backup.zip") }) { Text("Backup ZIP") }
      }
      LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      items(rows, key = { it.id }) { row -> Card(onClick = { selected = row.id }, modifier = Modifier.fillMaxWidth()) { Text(row.name, Modifier.padding(16.dp)) } }
+      items(rows, key = { it.id }) { row -> Card(onClick = { selected = row.id; editing = false }, modifier = Modifier.fillMaxWidth()) { Text(row.name, Modifier.padding(16.dp)) } }
      }
     }
     if(message.isNotEmpty()) Text(message)
