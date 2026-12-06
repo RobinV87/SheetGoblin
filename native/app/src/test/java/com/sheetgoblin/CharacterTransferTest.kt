@@ -1,11 +1,18 @@
 package com.sheetgoblin
 
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 
 class CharacterTransferTest {
  private val fixture = """{"character":{"name":"Test adventurer","xp":6500,"sheet":{"level":5,"classes":[{"name":"Fighter","level":2},{"name":"Wizard","level":3}],"stats":{"STR":14,"INT":16},"customFeature":{"future":true}}},"inventory":{"items":[{"name":"Pack","bagId":"pack","quantity":1},{"name":"Rope","locationId":"pack","quantity":2}],"storage":[{"id":"pack","kind":"bag","name":"Pack"}],"spells":[{"name":"Test spell","level":1,"prepared":true}],"spellSlots":[{"level":1,"max":4,"used":2}],"combatResources":[{"name":"Test resource","max":2,"remaining":1}],"currency":{"gp":15},"hp":{"current":18,"max":30},"futureField":{"nested":[1,null,true]}},"journal":[{"text":"Private session note","createdAt":123456789,"custom":"keep"}],"futureRoot":"preserve"}"""
+ private fun canonical(value: Any?): Any? = when (value) {
+  is JSONObject -> value.keys().asSequence().associateWith { canonical(value.get(it)) }
+  is JSONArray -> (0 until value.length()).map { canonical(value.get(it)) }
+  JSONObject.NULL -> null
+  else -> value
+ }
  private fun reject(text: String) {
   assertTrue("Expected invalid input to be rejected", runCatching { CharacterTransfer.decode(text) }.isFailure)
  }
@@ -14,7 +21,7 @@ class CharacterTransferTest {
    .put("characters",JSONObject().put("legacy-key",JSONObject(fixture)))
   val row = CharacterTransfer.decode(backup.toString()).single()
   val restored = CharacterTransfer.decode(CharacterTransfer.encode(listOf(row))).single()
-  assertTrue(JSONObject(fixture).similar(JSONObject(restored.payload)))
+  assertEquals(canonical(JSONObject(fixture)), canonical(JSONObject(restored.payload)))
   assertNotEquals(row.id,restored.id)
  }
  @Test fun modificationPreservesUnrelatedFields() {
@@ -22,7 +29,7 @@ class CharacterTransferTest {
   val edited = JSONObject(row.payload)
   edited.getJSONObject("inventory").getJSONObject("hp").put("current",12)
   val restored = CharacterTransfer.decode(CharacterTransfer.encode(listOf(row.copy(payload=edited.toString())))).single()
-  assertTrue(edited.similar(JSONObject(restored.payload)))
+  assertEquals(canonical(edited), canonical(JSONObject(restored.payload)))
   assertEquals(12,JSONObject(restored.payload).getJSONObject("inventory").getJSONObject("hp").getInt("current"))
  }
  @Test fun duplicateImportsAreSeparateCopies() {
@@ -43,6 +50,6 @@ class CharacterTransferTest {
  }
  @Test fun acceptsSingleCharacterAndBom() {
   val single = JSONObject(fixture).put("format","character-creator").put("version",1)
-  assertTrue(single.similar(JSONObject(CharacterTransfer.decode("\uFEFF"+single.toString()).single().payload)))
+  assertEquals(canonical(single), canonical(JSONObject(CharacterTransfer.decode("\uFEFF"+single.toString()).single().payload)))
  }
 }
