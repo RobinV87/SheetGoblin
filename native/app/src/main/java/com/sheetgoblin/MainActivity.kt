@@ -1,0 +1,102 @@
+package com.sheetgoblin
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.room.Room
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+class MainActivity : ComponentActivity() {
+ private val db by lazy { Room.databaseBuilder(applicationContext, SheetDatabase::class.java, "sheetgoblin.db").build() }
+ override fun onCreate(savedInstanceState: Bundle?) {
+  super.onCreate(savedInstanceState)
+  setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFE0AE65))) { Screen() } }
+ }
+ @Composable private fun Screen() {
+  val dao = remember { db.characters() }
+  val rows by dao.observe().collectAsState(initial = emptyList())
+  val scope = rememberCoroutineScope()
+  var message by remember { mutableStateOf("") }
+  var selected by remember { mutableStateOf<String?>(null) }
+  var name by remember { mutableStateOf("") }
+  val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+   if(uri != null) scope.launch {
+    try {
+     val imported = withContext(Dispatchers.IO) {
+      val bytes = contentResolver.openInputStream(uri)?.use { it.readNBytes(16 * 1024 * 1024 + 1) } ?: error("Cannot open file")
+      require(bytes.size <= 16 * 1024 * 1024) { "File too large" }
+      CharacterTransfer.decode(bytes.toString(Charsets.UTF_8))
+     }
+     dao.insert(imported)
+     message = "Imported ${imported.size} characters"
+    } catch(e: Exception) { message = e.message ?: "Import failed" }
+   }
+  }
+  val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+   if(uri != null) scope.launch {
+    try {
+     val data = CharacterTransfer.encode(dao.snapshot())
+     withContext(Dispatchers.IO) { contentResolver.openOutputStream(uri)?.use { it.write(data.toByteArray()) } ?: error("Cannot open destination") }
+     message = "Backup exported"
+    } catch(e: Exception) { message = e.message ?: "Export failed" }
+   }
+  }
+  Surface(Modifier.fillMaxSize()) {
+   Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text("SheetGoblin", style = MaterialTheme.typography.headlineLarge)
+    Text("Native preview · local character vault")
+    val active = rows.firstOrNull { it.id == selected }
+    if(active != null) {
+     Button(onClick = { selected = null }) { Text("All characters") }
+     val data = JSONObject(active.payload)
+     val character = data.getJSONObject("character")
+     val profile = character.optJSONObject("sheet") ?: character
+     Text(active.name, style = MaterialTheme.typography.headlineMedium)
+     Text(listOf(profile.optString("race"), profile.optString("class"), "Level " + profile.optInt("level",1)).filter { it.isNotBlank() }.joinToString(" · "))
+     val stats = profile.optJSONObject("stats")
+     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("STR","DEX","CON").forEach { Text("$it: ${stats?.optInt(it,10) ?: 10}") }
+     }
+     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("INT","WIS","CHA").forEach { Text("$it: ${stats?.optInt(it,10) ?: 10}") }
+     }
+     val hp = data.getJSONObject("inventory").optJSONObject("hp")
+     Text("HP: ${hp?.optInt("current") ?: 0} / ${hp?.optInt("max") ?: 0}")
+    } else {
+     OutlinedTextField(name, { name = it }, label = { Text("Character name") }, singleLine = true)
+     Button(enabled = name.trim().length in 1..120, onClick = {
+      val n = name.trim()
+      scope.launch {
+       try {
+        val character = JSONObject().put("name",n).put("level",1)
+        val payload = JSONObject().put("character",character).put("inventory",JSONObject())
+        dao.insert(listOf(CharacterRecord(name=n,payload=payload.toString())))
+        name = ""
+       } catch(e: Exception) { message = e.message ?: "Save failed" }
+      }
+     }) { Text("Create character") }
+     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      OutlinedButton(onClick = { importer.launch(arrayOf("application/json","text/plain","application/octet-stream")) }) { Text("Import") }
+      OutlinedButton(onClick = { exporter.launch("sheetgoblin-backup.json") }) { Text("Backup") }
+     }
+     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      items(rows, key = { it.id }) { row -> Card(onClick = { selected = row.id }, modifier = Modifier.fillMaxWidth()) { Text(row.name, Modifier.padding(16.dp)) } }
+     }
+    }
+    if(message.isNotEmpty()) Text(message)
+   }
+  }
+ }
+}
