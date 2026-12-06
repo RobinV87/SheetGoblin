@@ -7,7 +7,17 @@ plugins {
 android {
  namespace = "com.sheetgoblin"
  compileSdk = 35
- defaultConfig { applicationId = "com.sheetgoblin"; minSdk = 26; targetSdk = 35; versionCode = 39; versionName = "0.1-native" }
+ defaultConfig { applicationId = "com.sheetgoblin"; minSdk = 26; targetSdk = 35; versionCode = providers.gradleProperty("releaseVersionCode").orNull?.toInt() ?: 40; versionName = providers.gradleProperty("releaseVersionName").orNull ?: "0.1.0-beta.1" }
+ val releaseKeystore = providers.environmentVariable("SHEETGOBLIN_KEYSTORE").orNull
+ if (releaseKeystore != null) {
+  signingConfigs.create("betaRelease") {
+   storeFile = file(releaseKeystore)
+   storePassword = providers.environmentVariable("SHEETGOBLIN_STORE_PASSWORD").get()
+   keyAlias = providers.environmentVariable("SHEETGOBLIN_KEY_ALIAS").get()
+   keyPassword = providers.environmentVariable("SHEETGOBLIN_KEY_PASSWORD").get()
+  }
+  buildTypes.getByName("release").signingConfig = signingConfigs.getByName("betaRelease")
+ }
  buildFeatures { compose = true }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
