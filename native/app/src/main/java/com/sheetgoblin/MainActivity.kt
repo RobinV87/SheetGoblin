@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
   Surface(Modifier.fillMaxSize()) {
    Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
-    val active = rows.firstOrNull { it.id == selected }
+    val active = rows.firstOrNull { it.id == selected }?.let { runCatching { OriginUpgrade.upgrade(it) }.getOrDefault(it) }
     BackHandler(enabled=active!=null&&!busy){ when { editing->editing=false; journalOpen->journalOpen=false; spellbookOpen->spellbookOpen=false; inventoryOpen->inventoryOpen=false; else->selected=null } }
     BackHandler(enabled=creatorOpen&&!busy){creatorOpen=false}
     if(creatorOpen) {
