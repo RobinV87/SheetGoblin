@@ -37,6 +37,7 @@ internal fun equipmentBonus(i:JSONObject)=objects(i.optJSONArray("items")).filte
  var query by remember{mutableStateOf("")}
  var bonus by remember{mutableStateOf("0")};var dice by remember{mutableStateOf("")};var ability by remember{mutableStateOf("STR")};var trained by remember{mutableStateOf(false)}
  var result by remember{mutableStateOf("")}
+ val rollD20=rememberD20Roller(record.id,c,busy)
  fun mutate(action:(JSONObject)->Unit){try{val copy=JSONObject(record.payload);action(copy.getJSONObject("inventory"));onChange(record.copy(payload=copy.toString()));error=""}catch(e:Exception){error=e.message?:"Inventory change failed"}}
  fun array(inv:JSONObject,key:String)=inv.optJSONArray(key)?:JSONArray().also{inv.put(key,it)}
  fun locationLabel(id:String)=locations.firstOrNull{it.optString("id")==id}?.optString("name")?:"On your person"
@@ -67,7 +68,19 @@ internal fun equipmentBonus(i:JSONObject)=objects(i.optJSONArray("items")).filte
       TextButton(enabled=!busy,onClick={remove=index}){Text("Remove")}
      }
      if(id.isEmpty()&&item.optBoolean("equipped")&&item.optString("category")=="weapon"){
-      TextButton(onClick={val key=item.optString("nativeAttackAbility","STR");val mod=CharacterMath.modifier(p.optJSONObject("stats")?.optInt(key,10)?:10);val pb=if(item.optBoolean("nativeAttackProficient"))CharacterMath.proficiency(p.optInt("level",1).coerceIn(1,20)) else 0;val d=Random.nextInt(1,21);result="Attack: ${d+mod+pb} (d20 $d)";val m=Regex("([1-9][0-9]?)d(4|6|8|10|12|20)").matchEntire(item.optString("nativeDamageDice"));if(m!=null){val damage=(1..m.groupValues[1].toInt()).sumOf{Random.nextInt(1,m.groupValues[2].toInt()+1)};result+=" · Damage ${(damage+mod).coerceAtLeast(0)}"}}){Text("Roll attack & damage")}
+      TextButton(enabled=!busy,onClick={
+       val key=item.optString("nativeAttackAbility","STR")
+       val mod=CharacterMath.modifier(p.optJSONObject("stats")?.optInt(key,10)?:10)
+       val pb=if(item.optBoolean("nativeAttackProficient"))CharacterMath.proficiency(p.optInt("level",1).coerceIn(1,20)) else 0
+       rollD20("Normal"){rolled->
+        result="Attack: ${rolled.kept+mod+pb} (d20 ${rolled.detail})"
+        val m=Regex("([1-9][0-9]?)d(4|6|8|10|12|20)").matchEntire(item.optString("nativeDamageDice"))
+        if(m!=null){
+         val damage=(1..m.groupValues[1].toInt()).sumOf{Random.nextInt(1,m.groupValues[2].toInt()+1)}
+         result+=" · Damage ${(damage+mod).coerceAtLeast(0)}"
+        }
+       }
+      }){Text("Roll attack & damage")}
      }
     }}
    }}
