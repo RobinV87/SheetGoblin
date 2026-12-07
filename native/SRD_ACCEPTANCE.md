@@ -54,7 +54,7 @@ Status: I = implementation present, P = partial, M = manual reference only, O = 
 | Goliath: Cloud's Jaunt | 85 | P, OriginActions | Teleport context manual |
 | Fire's Burn, Frost's Chill | 85 | P, OriginActions | Hit trigger, target state |
 | Hill's Tumble | 85 | P, OriginActions | Target size and prone manual |
-| Stone's Endurance | 85 | M, resource | Reaction damage reduction before resistance |
+| Stone's Endurance | 85 | P, OriginCombat, CombatDashboard | Optional reaction spends one use and reduces damage before resistance and temporary HP; reaction availability is player-managed; Android device check pending |
 | Storm's Thunder | 86 | P, OriginActions | Damage trigger, distance |
 | Large Form, Powerful Build | 86 | P, OriginCombat, OriginTraits | Timed size/speed/STR checks implemented; carrying capacity and space validation pending |
 | Halfling: Brave, Luck | 86 | P, SheetOverview, OriginCombat | Optional reroll and all D20 paths |
@@ -85,4 +85,4 @@ OriginUpgradeTest checks legacy passthrough, resource fields, spent uses, HP and
 
 ## Final batch verification
 
-OriginTimedTest and RepeatMagicTest added. Existing custom fields on unchanged generated spells are merged; no destructive migration is intended. Full migration regression, Android device checks, Stone Giant reaction, critical extra die, contextual History expertise, optional Luck, clockwork devices, High Elf cantrip replacement, inspiration spending, language/tool completeness, and all other open rows above remain outstanding. Repeatable grants currently require a native origin and recorded advancement choices; 2014 isolation and duplicate feat eligibility require further validation. No phase completion claim.
+OriginTimedTest and RepeatMagicTest added. Existing custom fields on unchanged generated spells are merged; no destructive migration is intended. Full migration regression, Android device checks, critical extra die, contextual History expertise, optional Luck, clockwork devices, High Elf cantrip replacement, inspiration spending, language/tool completeness, and all other open rows above remain outstanding. Repeatable grants currently require a native origin and recorded advancement choices; 2014 isolation and duplicate feat eligibility require further validation. No phase completion claim.

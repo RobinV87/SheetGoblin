@@ -73,6 +73,19 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
    Box{OutlinedButton(onClick={damageMenu=true}){Text("Damage type: $damageType")};DropdownMenu(expanded=damageMenu,onDismissRequest={damageMenu=false}){OriginCombat.damageTypes.forEach{t->DropdownMenuItem(text={Text(t)},onClick={damageType=t;damageMenu=false})}}}
    if(n!=null&&OriginCombat.damage(n,damageType,character)!=n)Text("After resistance: "+OriginCombat.damage(n,damageType,character))
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(enabled=!busy&&n!=null,onClick={setHealth(health.damage(OriginCombat.damage(n!!,damageType,character)))}){Text("Damage")};Button(enabled=!busy&&n!=null,onClick={setHealth(health.heal(n!!))}){Text("Heal")}}
+   if(n!=null&&n>0&&OriginCombat.canUseStoneEndurance(character,inv)){
+    OutlinedButton(enabled=!busy,onClick={
+     change{c,i->
+      val result=OriginCombat.applyStoneEndurance(n,damageType,c,i){Random.nextInt(1,13)}
+      if(result!=null){
+       val adjusted=health.damage(result.damage)
+       val h=i.optJSONObject("hp")?:JSONObject()
+       i.put("hp",h.put("current",adjusted.current).put("max",adjusted.max).put("temp",adjusted.temp))
+       roll="Stone’s Endurance: d12 ${result.rolled}; reduced by ${result.prevented}; ${result.damage} damage applied"
+      }
+     }
+    }){Text("Use Stone’s Endurance reaction")}
+   }
    if(health.current==0&&max>0&&endurance!=null)OutlinedButton(enabled=!busy,onClick={change{_,i->val r=SheetOverviewRules.objects(i.optJSONArray("combatResources")).first{it.optString("id")=="origin:Relentless Endurance"};r.put("remaining",r.optInt("remaining")-1);i.getJSONObject("hp").put("current",1)}}){Text("Relentless Endurance (if not killed outright)")}
    OutlinedButton(enabled=!busy&&n!=null,onClick={setHealth(health.copy(temp=n!!))}){Text("Set temporary HP")}
   }}
