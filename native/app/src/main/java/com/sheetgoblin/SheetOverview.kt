@@ -122,6 +122,7 @@ internal object SheetOverviewRules {
  LevelPanel(record,busy,onChange)
  OutlinedButton(onClick={featuresOpen=!featuresOpen}){Text(if(featuresOpen)"Hide features & traits" else "Features & traits")}
  if(featuresOpen){
+ FeatManagement(record,busy,onChange)
  p.optJSONObject("nativeOrigin")?.let{o->OutlinedButton(onClick={originReference=!originReference}){Text(if(originReference)"Hide SRD origin reference" else "Read SRD origin reference")};if(originReference){val reference=remember(o.optString("edition")){runCatching{OriginReference.read(context,o.optString("edition"))}.getOrElse{"Reference unavailable"}};Text(reference)}}
 OriginBenefits.descriptions(p).forEach{(name,description)->Text(name);Text(description)}
  val features=SheetOverviewRules.features(p);if(features.isEmpty())Text("No recorded features");features.forEach{Text(it)}}
