@@ -50,7 +50,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  val context = LocalContext.current
  val prefs = remember { context.getSharedPreferences("creator_draft",Context.MODE_PRIVATE) }
  val draft = remember { runCatching { JSONObject(prefs.getString("draft","{}") ?: "{}") }.getOrDefault(JSONObject()) }
- var step by remember { mutableIntStateOf(draft.optInt("step").coerceIn(0,4)) }
+ var step by remember { mutableIntStateOf(draft.optInt("step").coerceIn(0,5)) }
  var name by remember { mutableStateOf(draft.optString("name")) }
  var race by remember { mutableStateOf(draft.optString("race")) }
  var clazz by remember { mutableStateOf(draft.optString("class")) }
@@ -72,6 +72,18 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  val slots=AdvancementRules.slots(classes,edition)
  val activePicks=picks.filterKeys{it in slots}
  val finalScores=AdvancementRules.finalScores(scores,origin,activePicks)
+ var weapon by remember { mutableStateOf(draft.optString("weapon")) }
+ var armor by remember { mutableStateOf(draft.optString("armor")) }
+ var gold by remember { mutableStateOf(draft.optString("gold","0")) }
+ var gear by remember { mutableStateOf(draft.optString("gear")) }
+ var spellText by remember { mutableStateOf(draft.optString("spellText")) }
+ val spellEntries=runCatching { spellText.lines().filter{it.isNotBlank()}.map{line->
+  val parts=line.split("|").map{it.trim()};require(parts.size==3)
+  val c=classes.first{it.name.equals(parts[0],true)}
+  val level=parts[1].toInt();require(level in 0..StartingRules.maxSpell(c,edition)&&StartingRules.casting(c,edition).isNotEmpty()&&parts[2].isNotBlank())
+  JSONObject().put("nativeSourceClass",c.name).put("level",level).put("name",parts[2]).put("prepared",true)
+ }}.getOrNull()
+ val validLoadout=gold.toIntOrNull()?.let{it in 0..999999}==true&&spellEntries!=null&&spellEntries.map{it.optString("name").lowercase()}.distinct().size==spellEntries.size
  var confirmReset by remember { mutableStateOf(false) }
  var error by remember { mutableStateOf("") }
  fun persist() {
@@ -79,6 +91,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    .put("background",background).put("mode",mode).put("scores",JSONArray(scores))
    .put("edition",edition).put("primaryLevel",primaryLevel).put("subclass",subclass).put("extra",extra).put("extraLevel",extraLevel).put("extraSubclass",extraSubclass)
   data.put("origin",JSONArray(origin)).put("trained",JSONArray(trained.toList())).put("backgroundSkills",JSONArray(backgroundSkills.toList())).put("picks",JSONObject(picks))
+  data.put("weapon",weapon).put("armor",armor).put("gold",gold).put("gear",gear).put("spellText",spellText)
   prefs.edit().putString("draft",data.toString()).apply()
  }
  fun swap(index: Int) { scores=scores.toMutableList().apply { val old=this[index];this[index]=this[index+1];this[index+1]=old };persist() }
@@ -93,8 +106,8 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    TextButton(enabled=!busy,onClick={confirmReset=true}) { Text("Reset draft") }
   }
   Text("Create adventurer",style=MaterialTheme.typography.headlineSmall)
-  Text("Step ${step+1} of 5 · "+listOf("Identity","Origins","Ability scores","Advancement","Review")[step])
-  LinearProgressIndicator(progress={ (step+1)/5f },modifier=Modifier.fillMaxWidth())
+  Text("Step ${step+1} of 6 · "+listOf("Identity","Origins","Ability scores","Advancement","Equipment & magic","Review")[step])
+  LinearProgressIndicator(progress={ (step+1)/6f },modifier=Modifier.fillMaxWidth())
   when(step) {
    0 -> { OutlinedTextField(name,{name=it;persist()},label={Text("Character name")},singleLine=true,modifier=Modifier.fillMaxWidth()) }
    1 -> {
@@ -158,26 +171,47 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
     if(!validChoices)Text("Complete skill and advancement choices; final abilities cannot exceed 20.",color=MaterialTheme.colorScheme.error)
    }
    4 -> {
+    Text("Starting equipment · custom loadout")
+    OutlinedButton(onClick={weapon=StartingRules.suggestedWeapon(clazz);persist()}){Text("Suggest class weapon")}
+    (listOf("")+StartingRules.weapons).forEach{w->FilterChip(selected=weapon==w,onClick={weapon=w;persist()},label={Text(w.ifBlank{"No weapon"})})}
+    Text("Armor or shield")
+    listOf("","Leather armor","Chain mail","Shield").forEach{a->FilterChip(selected=armor==a,onClick={armor=a;persist()},label={Text(a.ifBlank{"None"})})}
+    OutlinedTextField(gold,{gold=it;persist()},label={Text("Starting gold (GP)")})
+    OutlinedTextField(gear,{gear=it;persist()},label={Text("Additional gear, one item per line")},modifier=Modifier.fillMaxWidth())
+    Text("Custom gear weights and equipment proficiency must be checked after creation.")
+    Text("Spellcasting")
+    classes.filter{StartingRules.casting(it,edition).isNotEmpty()}.forEach{c->
+     val a=StartingRules.casting(c,edition);val score=finalScores[CharacterMath.abilities.indexOf(a)]
+     Text("${c.name}: $a · attack ${CharacterMath.signed(StartingRules.attack(score,classes.sumOf{it.level}))} · DC ${StartingRules.dc(score,classes.sumOf{it.level})} · max spell level ${StartingRules.maxSpell(c,edition)}")
+    }
+    StartingRules.pools(classes,edition).forEach{p->Text("Level ${p.level} × ${p.max}"+if(p.pact)" · Pact Magic" else "")}
+    OutlinedTextField(spellText,{spellText=it;persist()},label={Text("Custom spells: Class | level | name")},modifier=Modifier.fillMaxWidth())
+    Text("One spell per line; level 0 is a cantrip. Spell lists and known/prepared limits are not yet enforced.")
+    if(!validLoadout)Text("Check gold and spell entries.",color=MaterialTheme.colorScheme.error)
+   }
+   5 -> {
     Text(name,style=MaterialTheme.typography.titleLarge)
     Text("$race · $clazz · $background · Level ${classes.sumOf{it.level}}")
-    if(validClasses){Text("Maximum HP: ${ClassRules.hp(classes,scores[2])}");Text("Saving throws: "+ClassRules.saves(classes,edition).joinToString())}else Text("Multiclass requirements not met. Return to ability scores or origins.",color=MaterialTheme.colorScheme.error)
+    if(validClasses){Text("Maximum HP: ${ClassRules.hp(classes,finalScores[2])}");Text("Saving throws: "+ClassRules.saves(classes,edition).joinToString())}else Text("Multiclass requirements not met. Return to ability scores or origins.",color=MaterialTheme.colorScheme.error)
     CharacterMath.abilities.forEachIndexed { i,key -> Text("$key: ${finalScores[i]}") }
     AdvancementRules.milestones(classes,edition).forEach{Text(it)}
-    Text("Custom feats and subclass features require manual effects. Equipment and spells are next.")
+    Text("Equipment: $weapon $armor · $gold GP")
+    Text("Spells: ${spellEntries?.size?:0}")
+    Text("Custom feats and subclass features require manual effects.")
    }
   }
   if(error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error)
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
    OutlinedButton(enabled=step>0&&!busy,onClick={step--;persist()}) { Text("Previous") }
-   Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;3->validChoices;else->validIdentity&&validProfile&&validStats&&validClasses&&validChoices},onClick={
-    if(step<4){step++;persist()} else {
-     try { onCreate(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,origin,activePicks,classes,edition,trained,backgroundSkills)) { prefs.edit().remove("draft").apply() } }
+   Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;3->validChoices;4->validLoadout;else->validIdentity&&validProfile&&validStats&&validClasses&&validChoices&&validLoadout},onClick={
+    if(step<5){step++;persist()} else {
+     try { onCreate(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,origin,activePicks,classes,edition,trained,backgroundSkills),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!)) { prefs.edit().remove("draft").apply() } }
      catch(e:Exception){error=e.message?:"Invalid character"}
     }
-   }) { Text(if(step==4)"Create character" else "Next") }
+   }) { Text(if(step==5)"Create character" else "Next") }
   }
  }
- if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+ if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();weapon="";armor="";gold="0";gear="";spellText="";persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
 }
 
 @Composable private fun ClassPicker(value:String,allowNone:Boolean=false,onPick:(String)->Unit){
