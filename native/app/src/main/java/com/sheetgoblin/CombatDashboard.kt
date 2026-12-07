@@ -50,6 +50,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   change{_,i->val old=i.optJSONArray("rollLog")?:JSONArray();val log=JSONArray().put(JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("text",result).put("at",System.currentTimeMillis()));for(j in 0 until minOf(old.length(),99))log.put(old.get(j));i.put("rollLog",log)}
  }
  val n=amount.toIntOrNull()?.takeIf{it in 0..9999}
+ val endurance=SheetOverviewRules.objects(inv.optJSONArray("combatResources")).firstOrNull{it.optString("id")=="origin:Relentless Endurance"&&it.optInt("remaining")>0}
  val death=inv.optJSONObject("deathSaves")?:JSONObject()
  val conditions=inv.optJSONArray("conditions")?:JSONArray()
  val saves=profile.optJSONArray("saveProficiencies")?:JSONArray()
@@ -70,6 +71,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
    Box{OutlinedButton(onClick={damageMenu=true}){Text("Damage type: $damageType")};DropdownMenu(expanded=damageMenu,onDismissRequest={damageMenu=false}){OriginCombat.damageTypes.forEach{t->DropdownMenuItem(text={Text(t)},onClick={damageType=t;damageMenu=false})}}}
    if(n!=null&&OriginCombat.damage(n,damageType,character)!=n)Text("After resistance: "+OriginCombat.damage(n,damageType,character))
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(enabled=!busy&&n!=null,onClick={setHealth(health.damage(OriginCombat.damage(n!!,damageType,character)))}){Text("Damage")};Button(enabled=!busy&&n!=null,onClick={setHealth(health.heal(n!!))}){Text("Heal")}}
+   if(health.current==0&&max>0&&endurance!=null)OutlinedButton(enabled=!busy,onClick={change{_,i->val r=SheetOverviewRules.objects(i.optJSONArray("combatResources")).first{it.optString("id")=="origin:Relentless Endurance"};r.put("remaining",r.optInt("remaining")-1);i.getJSONObject("hp").put("current",1)}}){Text("Relentless Endurance (if not killed outright)")}
    OutlinedButton(enabled=!busy&&n!=null,onClick={setHealth(health.copy(temp=n!!))}){Text("Set temporary HP")}
   }}
   SheetOverview(record,busy,onChange,onEdit,onSpellbook,onInventory)
@@ -92,10 +94,11 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   for(j in 0 until conditions.length()){Row{Text(conditions.optString(j),Modifier.weight(1f));TextButton(enabled=!busy,onClick={change{_,i->i.optJSONArray("conditions")?.remove(j)}}){Text("Remove")}}}
   OutlinedTextField(condition,{condition=it},label={Text("Condition")})
   Button(enabled=!busy&&condition.isNotBlank()&&condition.length<=80,onClick={change{_,i->val a=i.optJSONArray("conditions")?:JSONArray();a.put(condition.trim());i.put("conditions",a)};condition=""}){Text("Add condition")}
-  OutlinedButton(enabled=!busy,onClick={check("Initiative",mod("DEX"))}){Text("Roll initiative")}
+  OutlinedButton(enabled=!busy,onClick={check("Initiative",mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0)}){Text("Roll initiative")}
   if(roll.isNotEmpty())Text(roll)
   if(rest.isNotEmpty())AlertDialog(onDismissRequest={rest=""},title={Text("Confirm $rest rest")},text={Text(if(rest=="long")"Restore HP and eligible resources. Clear temporary HP." else "Recharge short-rest resources. Apply hit-die healing manually.")},confirmButton={TextButton(onClick={
-   val long=rest=="long";change{_,i->
+   val long=rest=="long";change{c,i->
+    if(long&&c.optJSONObject("nativeOrigin")?.let{it.optString("name")=="Human"&&it.optString("edition")=="2024"}==true)c.put("nativeHeroicInspiration",true)
     if(long){val h=i.optJSONObject("hp")?:JSONObject();h.put("current",max).put("max",max).put("temp",0);i.put("hp",h);val d=i.optJSONObject("deathSaves")?:JSONObject();d.put("successes",0).put("failures",0);i.put("deathSaves",d)}
     val resources=i.optJSONArray("combatResources")?:JSONArray()
     for(j in 0 until resources.length()){val r=resources.optJSONObject(j)?:continue;val recharge=r.optString("recharge");if(!r.isNull("max")&&(recharge=="short"||(long&&recharge=="long"))){r.put("remaining",r.optInt("max")).put("canUndo",false)}}
