@@ -68,7 +68,7 @@ internal object LevelRules {
   val pools=StartingRules.pools(choices,edition)
   inv.put("spellSlots",JSONArray(pools.map{s->val previous=old.firstOrNull{it.optBoolean("regainOnShortRest")==s.pact&&(s.pact||it.optInt("level")==s.level)};JSONObject().put("level",s.level).put("max",s.max).put("used",(previous?.optInt("used")?:0).coerceIn(0,s.max)).put("regainOnShortRest",s.pact)}))
   inv.remove("undoSpend")
-  return SheetOverviewRules.log(row.copy(payload=root.toString()),"Advanced ${selected.optString("name")} to $next · HP change $hpGain")
+  return SheetOverviewRules.log(OriginTraits.sync(row.copy(payload=root.toString())),"Advanced ${selected.optString("name")} to $next · HP change $hpGain")
  }
 }
 @Composable internal fun LevelPanel(record:CharacterRecord,busy:Boolean,onChange:(CharacterRecord)->Unit){
