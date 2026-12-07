@@ -66,6 +66,9 @@ internal object SpellMath {
   Row{Checkbox(preparedOnly,{preparedOnly=it});Text("Prepared only",Modifier.padding(top=12.dp))}
   spells.forEachIndexed{index,s->if(s.optString("name").contains(query,true)&&(!preparedOnly||s.optBoolean("prepared"))){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
    Text(s.optString("name"),style=MaterialTheme.typography.titleMedium)
+   val sourceAbility=LoadoutRules.spellAbility(s,ability)
+   val sourceMod=CharacterMath.modifier(p.optJSONObject("stats")?.optInt(sourceAbility,10)?:10)
+   Text("$sourceAbility · Attack ${CharacterMath.signed(sourceMod+pb)} · DC ${8+sourceMod+pb}")
    Text(if(s.optInt("level")==0)"Cantrip" else "Level ${s.optInt("level")}")
    Text(s.optString("description"))
    Row{TextButton(enabled=!busy,onClick={mutate{val x=array(it,"spells").getJSONObject(index);x.put("prepared",!x.optBoolean("prepared"))}}){Text(if(s.optBoolean("prepared"))"Unprepare" else "Prepare")};TextButton(enabled=!busy,onClick={edit=index;name=s.optString("name");description=s.optString("description");level=s.optInt("level").toString();ritual=s.optBoolean("ritual");concentration=concentrating(s)}){Text("Edit")};TextButton(enabled=!busy,onClick={deletion="spells" to index}){Text("Remove")}}

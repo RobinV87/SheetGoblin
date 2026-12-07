@@ -32,17 +32,19 @@ internal object StartingRules {
  }
  fun item(name:String,weight:Int,category:String="gear")=JSONObject().put("name",name).put("quantity",1).put("weight",weight).put("category",category).put("locationId","").put("equipped",false)
  fun suggestedWeapon(clazz:String)=when(clazz){"Barbarian"->"Greataxe";"Fighter","Paladin"->"Longsword";"Rogue","Bard"->"Rapier";"Ranger"->"Shortbow";"Cleric"->"Mace";else->"Quarterstaff"}
- fun apply(row:CharacterRecord,classes:List<ClassChoice>,edition:String,weapon:String,armor:String,gold:Int,gear:String,spells:List<JSONObject>):CharacterRecord{
-  require(weapon in weapons||weapon.isEmpty());require(armor in listOf("","Leather armor","Chain mail","Shield"));require(gold in 0..999999)
+ fun apply(row:CharacterRecord,classes:List<ClassChoice>,edition:String,weapon:String,armor:String,gold:Int,gear:String,spells:List<JSONObject>,shield:Boolean=false):CharacterRecord{
+  require(weapon in weapons||weapon.isEmpty());require(armor in listOf("","Leather armor","Scale mail","Chain mail","Shield"));require(gold in 0..999999)
   val root=JSONObject(row.payload);val inv=root.getJSONObject("inventory")
   val items=JSONArray()
-  if(weapon.isNotEmpty())items.put(weapon(weapon))
-  if(armor.isNotEmpty())items.put(item(armor,when(armor){"Leather armor"->10;"Chain mail"->55;else->6},if(armor=="Shield")"shield" else "armor").put("equipmentAcBonus",if(armor=="Shield")2 else 0))
+  if(weapon.isNotEmpty())items.put(weapon(weapon).put("equipped",true))
+  if(armor.isNotEmpty())items.put(item(armor,if(armor=="Shield")6 else LoadoutRules.armorWeight(armor),if(armor=="Shield")"shield" else "armor").put("equipmentAcBonus",if(armor=="Shield")2 else 0).put("nativeArmor",armor!="Shield").put("equipped",true))
+  if(shield&&armor!="Shield")items.put(item("Shield",6,"shield").put("equipmentAcBonus",2).put("equipped",true))
+  inv.put("nativeAutoAc",true)
   gear.lines().map{it.trim()}.filter{it.isNotEmpty()}.forEach{items.put(item(it,0))}
   inv.put("items",items).put("currency",JSONObject().put("gp",gold))
   inv.put("spellSlots",JSONArray(pools(classes,edition).map{JSONObject().put("level",it.level).put("max",it.max).put("used",0).put("regainOnShortRest",it.pact)}))
   val seen=mutableSetOf<String>()
-  spells.forEach{s->val c=classes.firstOrNull{it.name==s.optString("nativeSourceClass")}?:error("Unknown spell class");require(casting(c,edition).isNotEmpty()&&s.optInt("level",-1) in 0..maxSpell(c,edition)&&s.optString("name").isNotBlank());require(seen.add(s.optString("name").trim().lowercase()))}
+  spells.forEach{s->val c=classes.firstOrNull{it.name==s.optString("nativeSourceClass")}?:error("Unknown spell class");require(casting(c,edition).isNotEmpty()&&s.optInt("level",-1) in 0..maxSpell(c,edition)&&s.optString("name").isNotBlank());require(seen.add(c.name+":"+s.optString("name").trim().lowercase()));s.put("nativeCastingAbility",casting(c,edition))}
   inv.put("spells",JSONArray(spells))
   classes.map{casting(it,edition)}.firstOrNull{it.isNotEmpty()}?.let{inv.put("nativeCastingAbility",it)}
   return row.copy(payload=root.toString())
