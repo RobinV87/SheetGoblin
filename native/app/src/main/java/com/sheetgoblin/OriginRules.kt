@@ -47,6 +47,6 @@ internal object OriginRules {
  c.put("skillProficiencies",JSONArray(((0 until a.length()).map{a.getString(it)}+rule.skills+skills).distinct()))
  val hp=inv.getJSONObject("hp");val bonus=rule.hpPerLevel*c.getInt("level")
  hp.put("max",hp.getInt("max")+bonus).put("current",hp.getInt("current")+bonus);c.put("hp",hp.getInt("max"));inv.put("hpMax",hp.getInt("max"))
- return row.copy(payload=root.toString())
+ return OriginTraits.sync(row.copy(payload=root.toString()))
  }
 }

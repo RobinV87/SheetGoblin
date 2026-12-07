@@ -83,11 +83,12 @@ internal object SpellMath {
   Row{Checkbox(ritual,{ritual=it});Text("Ritual",Modifier.padding(top=12.dp));Checkbox(concentration,{concentration=it});Text("Concentration",Modifier.padding(top=12.dp))}
   Button(enabled=!busy&&name.isNotBlank()&&level.toIntOrNull()?.let{it in 0..9}==true,onClick={mutate{val a=array(it,"spells");val index=edit;val s=if(index==null)JSONObject().put("prepared",false) else a.getJSONObject(index);s.put("name",name.trim()).put("level",level.toInt()).put("description",description).put("ritual",ritual).put("concentration",concentration);if(index==null)a.put(s)};if(error.isEmpty())reset()}){Text("Save spell")}
   if(edit!=null)TextButton(onClick={reset()}){Text("Cancel edit")}
-  SectionTitle("Class resources")
+  SectionTitle("Class & origin resources")
   resources.forEachIndexed{index,r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
    val unlimited=r.isNull("max");Text("${r.optString("name")} · "+if(unlimited)"Unlimited" else "${r.optInt("remaining")} / ${r.optInt("max")}")
    Text("Recharge: ${r.optString("recharge")}")
-   Row{TextButton(enabled=!busy&&(unlimited||r.optInt("remaining")>0),onClick={mutate{val x=array(it,"combatResources").getJSONObject(index);if(!unlimited)x.put("remaining",x.optInt("remaining")-1).put("canUndo",false);it.remove("undoSpend");log(it,"Used ${x.optString("name")}")}}){Text("Use")};TextButton(enabled=!busy&&!unlimited&&r.optInt("remaining")<r.optInt("max"),onClick={mutate{val x=array(it,"combatResources").getJSONObject(index);x.put("remaining",x.optInt("remaining")+1).put("canUndo",false);it.remove("undoSpend")}}){Text("Restore")};TextButton(enabled=!busy,onClick={deletion="combatResources" to index}){Text("Remove")}}
+   if(r.optString("description").isNotBlank())Text(r.optString("description"))
+   Row{TextButton(enabled=!busy&&(unlimited||r.optInt("remaining")>0),onClick={mutate{val x=array(it,"combatResources").getJSONObject(index);if(!unlimited)x.put("remaining",x.optInt("remaining")-1).put("canUndo",false);it.remove("undoSpend");log(it,"Used ${x.optString("name")}")}}){Text("Use")};TextButton(enabled=!busy&&!unlimited&&r.optInt("remaining")<r.optInt("max"),onClick={mutate{val x=array(it,"combatResources").getJSONObject(index);x.put("remaining",x.optInt("remaining")+1).put("canUndo",false);it.remove("undoSpend")}}){Text("Restore")};TextButton(enabled=!busy&&!r.optString("id").startsWith("origin:"),onClick={deletion="combatResources" to index}){Text("Remove")}}
   }}}
   OutlinedTextField(resourceName,{resourceName=it},label={Text("Resource name")})
   OutlinedTextField(resourceMax,{resourceMax=it},label={Text("Maximum uses (blank = unlimited)")})
