@@ -89,6 +89,7 @@ internal object SpellMath {
    val unlimited=r.isNull("max");Text("${r.optString("name")} · "+if(unlimited)"Unlimited" else "${r.optInt("remaining")} / ${r.optInt("max")}")
    Text("Recharge: ${r.optString("recharge")}")
    if(r.optString("description").isNotBlank())Text(r.optString("description"))
+   if(r.optString("id") in OriginActions.supported)OutlinedButton(enabled=!busy&&r.optInt("remaining")>0,onClick={mutate{val c=JSONObject(record.payload).getJSONObject("character");log(it,OriginActions.use(it,r.optString("id"),CharacterMath.proficiency(c.optInt("level",1))))}}){Text("Resolve racial action")}
    Row{TextButton(enabled=!busy&&(unlimited||r.optInt("remaining")>0),onClick={mutate{val x=array(it,"combatResources").getJSONObject(index);if(!unlimited)x.put("remaining",x.optInt("remaining")-1).put("canUndo",false);it.remove("undoSpend");log(it,"Used ${x.optString("name")}")}}){Text("Use")};TextButton(enabled=!busy&&!unlimited&&r.optInt("remaining")<r.optInt("max"),onClick={mutate{val x=array(it,"combatResources").getJSONObject(index);x.put("remaining",x.optInt("remaining")+1).put("canUndo",false);it.remove("undoSpend")}}){Text("Restore")};TextButton(enabled=!busy&&!r.optString("id").startsWith("origin:"),onClick={deletion="combatResources" to index}){Text("Remove")}}
   }}}
   OutlinedTextField(resourceName,{resourceName=it},label={Text("Resource name")})
