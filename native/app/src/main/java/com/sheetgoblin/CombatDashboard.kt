@@ -61,7 +61,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Character sheet",style=MaterialTheme.typography.headlineMedium);OutlinedButton(onClick=onEdit,enabled=!busy){Text("Edit sheet")}}
   Text("Level $level · ${profile.optString("class")} · PB +$pb")
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){StatTile("Armor class",LoadoutRules.effectiveAc(inv,mod("DEX"),inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?:profile.optInt("ac",10)).toString(),Modifier.weight(1f));StatTile("Initiative",CharacterMath.signed(mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0),Modifier.weight(1f));StatTile("Speed",profile.optString("speed","30")+" ft",Modifier.weight(1f))}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){StatTile("Armor class",LoadoutRules.effectiveAc(inv,mod("DEX"),inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?:profile.optInt("ac",10)).toString(),Modifier.weight(1f));StatTile("Initiative",CharacterMath.signed(mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0),Modifier.weight(1f));StatTile("Speed",OriginTimed.speed(profile.optInt("speed",30),inv).toString()+" ft",Modifier.weight(1f))}
 
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(enabled=!busy,onClick={rest="short"}){Text("Short rest")};OutlinedButton(enabled=!busy,onClick={rest="long"}){Text("Long rest")}}
   Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -94,8 +94,11 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   OutlinedButton(enabled=!busy,onClick={change{_,i->val d=i.optJSONObject("deathSaves")?:JSONObject();d.put("successes",0).put("failures",0);i.put("deathSaves",d)}}){Text("Reset death saves")}
   SectionTitle("Conditions")
   for(j in 0 until conditions.length()){Row{Text(conditions.optString(j),Modifier.weight(1f));TextButton(enabled=!busy,onClick={change{_,i->i.optJSONArray("conditions")?.remove(j)}}){Text("Remove")}}}
+  if(OriginTimed.active(inv,"origin:Draconic Flight"))Text("Flying speed: "+OriginTimed.speed(profile.optInt("speed",30),inv)+" ft")
+  if(OriginTimed.active(inv,"origin:Large Form"))Text("Size: Large")
+  if(OriginTimed.active(inv,"origin:Stonecunning"))Text("Tremorsense 60 ft while touching stone")
   OutlinedTextField(condition,{condition=it},label={Text("Condition")})
-  Button(enabled=!busy&&condition.isNotBlank()&&condition.length<=80,onClick={change{_,i->val a=i.optJSONArray("conditions")?:JSONArray();a.put(condition.trim());i.put("conditions",a)};condition=""}){Text("Add condition")}
+  Button(enabled=!busy&&condition.isNotBlank()&&condition.length<=80&&!(condition.trim().equals("Magical sleep",true)&&OriginCombat.immuneToMagicalSleep(character)),onClick={change{_,i->val a=i.optJSONArray("conditions")?:JSONArray();a.put(condition.trim());i.put("conditions",a);if(condition.trim().equals("Incapacitated",true))OriginTimed.end(i,"origin:Draconic Flight")};condition=""}){Text("Add condition")}
   OutlinedButton(enabled=!busy,onClick={check("Initiative",mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0)}){Text("Roll initiative")}
   if(inv.has("nativeInitiative"))Text("Current initiative: "+inv.optInt("nativeInitiative"))
   if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert"&&inv.optBoolean("nativeAlertSwapPending")){OutlinedTextField(allyInitiative,{allyInitiative=it},label={Text("Ally initiative")});FilterChip(selected=allyEligible,onClick={allyEligible=!allyEligible},label={Text("Willing ally, same combat, neither incapacitated")});Button(enabled=!busy&&allyEligible&&allyInitiative.toIntOrNull()!=null&&!contains(conditions,"Incapacitated"),onClick={change{_,i->val old=i.optInt("nativeInitiative");i.put("nativeInitiative",allyInitiative.toInt()).remove("nativeAlertSwapPending");roll="Initiative swapped; ally takes $old"};allyEligible=false}){Text("Swap initiative")}}
