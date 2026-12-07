@@ -21,9 +21,25 @@ object CharacterTransfer {
   fun row(obj: JSONObject): CharacterRecord {
    val character = obj.getJSONObject("character")
    obj.getJSONObject("inventory")
-   val name = character.getString("name").trim()
+   val rawName = character.get("name")
+   require(rawName is String) { "Invalid character name" }
+   val name = rawName.trim()
    require(name.isNotEmpty() && name.length <= 120) { "Invalid character name" }
-   if (obj.has("journal")) obj.getJSONArray("journal")
+   if (!character.isNull("sheet")) character.getJSONObject("sheet")
+   val inventory = obj.getJSONObject("inventory")
+   for (key in listOf("items", "spells", "spellSlots", "storage", "combatResources")) {
+    if (!inventory.isNull(key)) {
+     val array = inventory.getJSONArray(key)
+     for (i in 0 until array.length()) array.getJSONObject(i)
+    }
+   }
+   if (!obj.isNull("journal")) {
+    val journal = obj.getJSONArray("journal")
+    for (i in 0 until journal.length()) {
+     val entry = journal.getJSONObject(i)
+     require(entry.get("text") is String && entry.get("createdAt") is Number) { "Invalid journal entry" }
+    }
+   }
    return CharacterRecord(name = name, payload = obj.toString())
   }
   return when(root.optString("format")) {
@@ -33,13 +49,16 @@ object CharacterTransfer {
     entries.keys().asSequence().map { row(entries.getJSONObject(it)) }.toList()
    }
    "character-creator" -> { require(root.getInt("version") == 1); listOf(row(root)) }
-   "" -> listOf(row(root))
+   "" -> { require(!root.has("format") && !root.has("version")) { "Unsupported character format" }; listOf(row(root)) }
    else -> error("Unsupported character format")
   }
  }
  fun encode(rows: List<CharacterRecord>): String {
   val entries = JSONObject()
-  rows.forEach { entries.put(it.id, JSONObject(it.payload)) }
+  rows.forEach {
+   require(!entries.has(it.id)) { "Duplicate character ID" }
+   entries.put(it.id, JSONObject(it.payload))
+  }
   return JSONObject().put("format","character-creator-backup").put("version",1).put("characters",entries).toString(2)
  }
 }

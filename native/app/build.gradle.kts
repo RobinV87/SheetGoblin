@@ -33,6 +33,7 @@ dependencies {
  ksp("androidx.room:room-compiler:2.7.2")
  if (providers.gradleProperty("goblinEnginePilot").orNull == "true") implementation("com.goblinengine:goblinengine-android:0.3.2")
  testImplementation("junit:junit:4.13.2")
+ testImplementation("org.json:json:20240303")
 }
 
 android.sourceSets.getByName("main").java.srcDir(if (providers.gradleProperty("goblinEnginePilot").orNull == "true") "src/engineRuntime/java" else "src/legacyRuntime/java")
