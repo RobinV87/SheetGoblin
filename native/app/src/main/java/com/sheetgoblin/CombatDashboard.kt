@@ -26,6 +26,8 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  var amount by remember(record.id){mutableStateOf("1")}
  var damageType by remember(record.id){mutableStateOf("Untyped")}
  var damageMenu by remember{mutableStateOf(false)}
+ var allyInitiative by remember(record.id){mutableStateOf("")}
+ var allyEligible by remember(record.id){mutableStateOf(false)}
  var condition by remember(record.id){mutableStateOf("")}
  var ac by remember(record.id){mutableStateOf(inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?.toString()?:profile.optInt("ac",10).toString())}
  var speed by remember(record.id){mutableStateOf(profile.optString("speed","30"))}
@@ -47,7 +49,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   val kept=when(mode){"Advantage"->maxOf(a,b);"Disadvantage"->minOf(a,b);else->a}
   val result="$label: ${kept+bonus} (d20: $a"+(if(mode=="Normal") "" else ", $b; kept $kept")+", modifier ${CharacterMath.signed(bonus)})"
   roll=result
-  change{_,i->val old=i.optJSONArray("rollLog")?:JSONArray();val log=JSONArray().put(JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("text",result).put("at",System.currentTimeMillis()));for(j in 0 until minOf(old.length(),99))log.put(old.get(j));i.put("rollLog",log)}
+  change{_,i->if(label=="Initiative")i.put("nativeInitiative",kept+bonus).put("nativeAlertSwapPending",true) else i.remove("nativeAlertSwapPending");val old=i.optJSONArray("rollLog")?:JSONArray();val log=JSONArray().put(JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("text",result).put("at",System.currentTimeMillis()));for(j in 0 until minOf(old.length(),99))log.put(old.get(j));i.put("rollLog",log)}
  }
  val n=amount.toIntOrNull()?.takeIf{it in 0..9999}
  val endurance=SheetOverviewRules.objects(inv.optJSONArray("combatResources")).firstOrNull{it.optString("id")=="origin:Relentless Endurance"&&it.optInt("remaining")>0}
@@ -95,6 +97,8 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   OutlinedTextField(condition,{condition=it},label={Text("Condition")})
   Button(enabled=!busy&&condition.isNotBlank()&&condition.length<=80,onClick={change{_,i->val a=i.optJSONArray("conditions")?:JSONArray();a.put(condition.trim());i.put("conditions",a)};condition=""}){Text("Add condition")}
   OutlinedButton(enabled=!busy,onClick={check("Initiative",mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0)}){Text("Roll initiative")}
+  if(inv.has("nativeInitiative"))Text("Current initiative: "+inv.optInt("nativeInitiative"))
+  if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert"&&inv.optBoolean("nativeAlertSwapPending")){OutlinedTextField(allyInitiative,{allyInitiative=it},label={Text("Ally initiative")});FilterChip(selected=allyEligible,onClick={allyEligible=!allyEligible},label={Text("Willing ally, same combat, neither incapacitated")});Button(enabled=!busy&&allyEligible&&allyInitiative.toIntOrNull()!=null&&!contains(conditions,"Incapacitated"),onClick={change{_,i->val old=i.optInt("nativeInitiative");i.put("nativeInitiative",allyInitiative.toInt()).remove("nativeAlertSwapPending");roll="Initiative swapped; ally takes $old"};allyEligible=false}){Text("Swap initiative")}}
   if(roll.isNotEmpty())Text(roll)
   if(rest.isNotEmpty())AlertDialog(onDismissRequest={rest=""},title={Text("Confirm $rest rest")},text={Text(if(rest=="long")"Restore HP and eligible resources. Clear temporary HP." else "Recharge short-rest resources. Apply hit-die healing manually.")},confirmButton={TextButton(onClick={
    val long=rest=="long";change{c,i->
