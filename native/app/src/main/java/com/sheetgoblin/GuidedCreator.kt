@@ -50,7 +50,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  val context = LocalContext.current
  val prefs = remember { context.getSharedPreferences("creator_draft",Context.MODE_PRIVATE) }
  val draft = remember { runCatching { JSONObject(prefs.getString("draft","{}") ?: "{}") }.getOrDefault(JSONObject()) }
- var step by remember { mutableIntStateOf(draft.optInt("step").coerceIn(0,3)) }
+ var step by remember { mutableIntStateOf(draft.optInt("step").coerceIn(0,4)) }
  var name by remember { mutableStateOf(draft.optString("name")) }
  var race by remember { mutableStateOf(draft.optString("race")) }
  var clazz by remember { mutableStateOf(draft.optString("class")) }
@@ -64,18 +64,28 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  var background by remember { mutableStateOf(draft.optString("background")) }
  var mode by remember { mutableStateOf(draft.optString("mode","Standard")) }
  var scores by remember { mutableStateOf(draft.optJSONArray("scores")?.let { a -> List(a.length()) { a.optInt(it) } }?.takeIf { it.size==6 } ?: CharacterMath.standard) }
+ var origin by remember { mutableStateOf(draft.optJSONArray("origin")?.let{a->List(a.length()){a.optInt(it)}}?.takeIf{it.size==6}?:List(6){0}) }
+ fun readSet(key:String):Set<String> = draft.optJSONArray(key)?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}?:emptySet()
+ var trained by remember { mutableStateOf(readSet("trained")) }
+ var backgroundSkills by remember { mutableStateOf(readSet("backgroundSkills")) }
+ var picks by remember { mutableStateOf(draft.optJSONObject("picks")?.let{o->o.keys().asSequence().associateWith{o.optString(it)}}?:emptyMap()) }
+ val slots=AdvancementRules.slots(classes,edition)
+ val activePicks=picks.filterKeys{it in slots}
+ val finalScores=AdvancementRules.finalScores(scores,origin,activePicks)
  var confirmReset by remember { mutableStateOf(false) }
  var error by remember { mutableStateOf("") }
  fun persist() {
   val data = JSONObject().put("step",step).put("name",name).put("race",race).put("class",clazz)
    .put("background",background).put("mode",mode).put("scores",JSONArray(scores))
    .put("edition",edition).put("primaryLevel",primaryLevel).put("subclass",subclass).put("extra",extra).put("extraLevel",extraLevel).put("extraSubclass",extraSubclass)
+  data.put("origin",JSONArray(origin)).put("trained",JSONArray(trained.toList())).put("backgroundSkills",JSONArray(backgroundSkills.toList())).put("picks",JSONObject(picks))
   prefs.edit().putString("draft",data.toString()).apply()
  }
  fun swap(index: Int) { scores=scores.toMutableList().apply { val old=this[index];this[index]=this[index+1];this[index+1]=old };persist() }
  val validIdentity=name.trim().length in 1..120
  val validProfile=race.isNotBlank()&&clazz in ClassRules.rules&&background.isNotBlank()&&classes.sumOf{it.level}<=20&&classes.map{it.name}.distinct().size==classes.size
- val validClasses=ClassRules.valid(classes,scores)
+ val validClasses=ClassRules.valid(classes,finalScores)
+ val validChoices=AdvancementRules.valid(scores,origin,activePicks,classes,edition,trained,backgroundSkills)
  val validStats=CreatorRules.validScores(mode,scores)
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -83,8 +93,8 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    TextButton(enabled=!busy,onClick={confirmReset=true}) { Text("Reset draft") }
   }
   Text("Create adventurer",style=MaterialTheme.typography.headlineSmall)
-  Text("Step ${step+1} of 4 · "+listOf("Identity","Origins","Ability scores","Review")[step])
-  LinearProgressIndicator(progress={ (step+1)/4f },modifier=Modifier.fillMaxWidth())
+  Text("Step ${step+1} of 5 · "+listOf("Identity","Origins","Ability scores","Advancement","Review")[step])
+  LinearProgressIndicator(progress={ (step+1)/5f },modifier=Modifier.fillMaxWidth())
   when(step) {
    0 -> { OutlinedTextField(name,{name=it;persist()},label={Text("Character name")},singleLine=true,modifier=Modifier.fillMaxWidth()) }
    1 -> {
@@ -120,25 +130,54 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
     }
    }
    3 -> {
+    Text(if(edition=="2024")"Background ability bonuses" else "Custom ancestry ability bonuses")
+    Text("Allocated: ${origin.sum()} / 3")
+    CharacterMath.abilities.forEachIndexed{i,key->
+     Row { Text("$key +${origin[i]}",modifier=Modifier.weight(1f))
+      TextButton(enabled=origin[i]>0,onClick={origin=origin.toMutableList().apply{this[i]--};persist()}){Text("-")}
+      TextButton(enabled=origin[i]<2&&origin.sum()<3,onClick={origin=origin.toMutableList().apply{this[i]++};persist()}){Text("+")}
+     }
+    }
+    Text("Background skills (choose 2)")
+    AdvancementRules.skills.forEach{skill->FilterChip(selected=skill in backgroundSkills,onClick={backgroundSkills=if(skill in backgroundSkills)backgroundSkills-skill else backgroundSkills+skill;trained=trained-skill;persist()},enabled=skill in backgroundSkills||backgroundSkills.size<2,label={Text(skill)})}
+    Text("Starting class skills (choose ${AdvancementRules.skillCount(clazz)})")
+    (AdvancementRules.eligible(clazz,edition)+trained).distinct().forEach{skill->FilterChip(selected=skill in trained,onClick={trained=if(skill in trained)trained-skill else trained+skill;persist()},enabled=skill in trained||(skill !in backgroundSkills&&trained.size<AdvancementRules.skillCount(clazz)),label={Text(skill)})}
+    slots.forEach{slot->
+     Text(slot,style=MaterialTheme.typography.titleMedium)
+     val pick=activePicks[slot].orEmpty()
+     if(!(edition=="2024"&&slot.endsWith(":19"))) FilterChip(selected=pick.startsWith("ASI:"),onClick={picks=picks+(slot to "ASI:STR,STR");persist()},label={Text("Ability improvement")})
+     FilterChip(selected=pick.startsWith("Feat:"),onClick={picks=picks+(slot to "Feat:");persist()},label={Text("Custom feat")})
+     if(pick.startsWith("ASI:")){
+      val parts=pick.removePrefix("ASI:").split(",")
+      repeat(2){index->Text("Increase ${index+1}: ${parts.getOrElse(index){"STR"}}")
+       CharacterMath.abilities.forEach{ability->FilterChip(selected=parts.getOrNull(index)==ability,onClick={val a=MutableList(2){parts.getOrElse(it){"STR"}};a[index]=ability;picks=picks+(slot to ("ASI:"+a.joinToString(",")));persist()},label={Text(ability)})}
+      }
+     }else if(pick.startsWith("Feat:"))OutlinedTextField(pick.removePrefix("Feat:"),{picks=picks+(slot to ("Feat:"+it));persist()},label={Text("Feat name")})
+    }
+    Text("Final scores: "+finalScores.joinToString())
+    if(!validChoices)Text("Complete skill and advancement choices; final abilities cannot exceed 20.",color=MaterialTheme.colorScheme.error)
+   }
+   4 -> {
     Text(name,style=MaterialTheme.typography.titleLarge)
     Text("$race · $clazz · $background · Level ${classes.sumOf{it.level}}")
     if(validClasses){Text("Maximum HP: ${ClassRules.hp(classes,scores[2])}");Text("Saving throws: "+ClassRules.saves(classes,edition).joinToString())}else Text("Multiclass requirements not met. Return to ability scores or origins.",color=MaterialTheme.colorScheme.error)
-    CharacterMath.abilities.forEachIndexed { i,key -> Text("$key: ${scores[i]}") }
-    Text("Skills, ancestry bonuses, feats, class features, equipment and spells still require manual configuration.")
+    CharacterMath.abilities.forEachIndexed { i,key -> Text("$key: ${finalScores[i]}") }
+    AdvancementRules.milestones(classes,edition).forEach{Text(it)}
+    Text("Custom feats and subclass features require manual effects. Equipment and spells are next.")
    }
   }
   if(error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error)
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
    OutlinedButton(enabled=step>0&&!busy,onClick={step--;persist()}) { Text("Previous") }
-   Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;else->validIdentity&&validProfile&&validStats&&validClasses},onClick={
-    if(step<3){step++;persist()} else {
-     try { onCreate(CreatorRules.withClasses(CreatorRules.record(name,race,clazz,background,scores,mode),classes,scores,edition)) { prefs.edit().remove("draft").apply() } }
+   Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;3->validChoices;else->validIdentity&&validProfile&&validStats&&validClasses&&validChoices},onClick={
+    if(step<4){step++;persist()} else {
+     try { onCreate(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,origin,activePicks,classes,edition,trained,backgroundSkills)) { prefs.edit().remove("draft").apply() } }
      catch(e:Exception){error=e.message?:"Invalid character"}
     }
-   }) { Text(if(step==3)"Create character" else "Next") }
+   }) { Text(if(step==4)"Create character" else "Next") }
   }
  }
- if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+ if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
 }
 
 @Composable private fun ClassPicker(value:String,allowNone:Boolean=false,onPick:(String)->Unit){
