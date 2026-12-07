@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
      Box(Modifier.weight(1f).fillMaxWidth()) {
       GuidedCreator(busy,onCreate={record,clearDraft ->
        if(!busy){busy=true;scope.launch {
-        try { dao.insert(listOf(record));clearDraft();creatorOpen=false;selected=record.id;editing=true;message="Character created. Configure combat stats and proficiencies." }
+        try { dao.insert(listOf(record));clearDraft();creatorOpen=false;selected=record.id;editing=false;message="Character created" }
         catch(e:Exception){message=e.message?:"Creation failed"} finally{busy=false}
        }}
       },onBack={creatorOpen=false})
@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
     } else if(active != null) {
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(active.name,style=MaterialTheme.typography.titleLarge);TextButton(enabled=!busy,onClick={selected=null;editing=false;inventoryOpen=false;spellbookOpen=false;journalOpen=false}){Text("Vault")}}
      if(!editing) NavigationBar(containerColor=MaterialTheme.colorScheme.surface){
-      listOf("Play","Gear","Magic","Journal").forEachIndexed{index,label->
+      listOf("Sheet","Gear","Magic","Journal").forEachIndexed{index,label->
        val current=when{journalOpen->3;spellbookOpen->2;inventoryOpen->1;else->0}
        NavigationBarItem(selected=current==index,onClick={if(!busy){inventoryOpen=index==1;spellbookOpen=index==2;journalOpen=index==3}},icon={Text(listOf("⚔","▣","✦","▤")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)},enabled=!busy)
       }
