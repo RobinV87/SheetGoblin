@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
   var inventoryOpen by rememberSaveable { mutableStateOf(false) }
   var editing by rememberSaveable { mutableStateOf(false) }
   var busy by remember { mutableStateOf(false) }
-  var name by remember { mutableStateOf("") }
+  var creatorOpen by rememberSaveable { mutableStateOf(false) }
   val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
    if(uri != null) scope.launch {
     try {
@@ -81,7 +81,17 @@ class MainActivity : ComponentActivity() {
 
     val active = rows.firstOrNull { it.id == selected }
     BackHandler(enabled=active!=null&&!busy){ when { editing->editing=false; journalOpen->journalOpen=false; spellbookOpen->spellbookOpen=false; inventoryOpen->inventoryOpen=false; else->selected=null } }
-    if(active != null) {
+    BackHandler(enabled=creatorOpen&&!busy){creatorOpen=false}
+    if(creatorOpen) {
+     Box(Modifier.weight(1f).fillMaxWidth()) {
+      GuidedCreator(busy,onCreate={record,clearDraft ->
+       if(!busy){busy=true;scope.launch {
+        try { dao.insert(listOf(record));clearDraft();creatorOpen=false;selected=record.id;editing=true;message="Character created. Configure combat stats and proficiencies." }
+        catch(e:Exception){message=e.message?:"Creation failed"} finally{busy=false}
+       }}
+      },onBack={creatorOpen=false})
+     }
+    } else if(active != null) {
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(active.name,style=MaterialTheme.typography.titleLarge);TextButton(enabled=!busy,onClick={selected=null;editing=false;inventoryOpen=false;spellbookOpen=false;journalOpen=false}){Text("Vault")}}
      if(!editing) NavigationBar(containerColor=MaterialTheme.colorScheme.surface){
       listOf("Play","Gear","Magic","Journal").forEachIndexed{index,label->
@@ -115,18 +125,7 @@ class MainActivity : ComponentActivity() {
      Text("SheetGoblin",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)
      Text("Character vault · ${rows.size} adventurers")
      SectionTitle("Create or import")
-     OutlinedTextField(name, { name = it }, label = { Text("Character name") }, singleLine = true)
-     Button(enabled = name.trim().length in 1..120, onClick = {
-      val n = name.trim()
-      scope.launch {
-       try {
-        val character = JSONObject().put("name",n).put("level",1)
-        val payload = JSONObject().put("character",character).put("inventory",JSONObject())
-        dao.insert(listOf(CharacterRecord(name=n,payload=payload.toString())))
-        name = ""
-       } catch(e: Exception) { message = e.message ?: "Save failed" }
-      }
-     }) { Text("Create character") }
+     Button(onClick={creatorOpen=true}) { Text("Create / resume character") }
      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       OutlinedButton(onClick = { importer.launch(arrayOf("application/json","text/plain","application/octet-stream")) }) { Text("Import") }
       OutlinedButton(onClick = { exporter.launch("sheetgoblin-backup.json") }) { Text("Backup") }
