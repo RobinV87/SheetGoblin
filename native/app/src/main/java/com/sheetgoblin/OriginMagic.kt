@@ -19,6 +19,9 @@ internal object OriginMagic {
  add(n,l,"origin:"+u.name)
  }
  MagicInitiate.sync(inv,o,result)
+ val old=SheetOverviewRules.objects(existing).filter{it.optBoolean("nativeOriginSpell")}
+ val used=mutableSetOf<Int>()
+ for(i in 0 until result.length()){val generated=result.optJSONObject(i)?:continue;if(!generated.optBoolean("nativeOriginSpell"))continue;val index=old.indices.firstOrNull{it !in used&&old[it].optString("name")==generated.optString("name")&&old[it].optString("nativeFreeResource")==generated.optString("nativeFreeResource")}?:continue;used.add(index);val merged=JSONObject(old[index].toString());generated.keys().forEach{k->merged.put(k,generated.get(k))};result.put(i,merged)}
  inv.put("spells",result)
  }
  fun slotAllowed(s:JSONObject)=!s.optBoolean("nativeOriginSpell")||s.optBoolean("nativeSlotAllowed")

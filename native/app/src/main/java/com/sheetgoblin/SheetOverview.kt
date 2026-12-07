@@ -56,7 +56,7 @@ internal object SheetOverviewRules {
  var originReference by remember(record.id){mutableStateOf(false)}
  val context=androidx.compose.ui.platform.LocalContext.current
  fun roll(label:String,terms:List<SheetTerm>){
-  val racial=(label.endsWith(" save")&&OriginCombat.advantage(p,label.substringBefore(" "),rollContext))||(label.endsWith(" check")&&rollContext=="Escape grapple"&&OriginCombat.advantage(p,label.substringBefore(" "),rollContext))
+  val racial=(label=="STR check"&&OriginTimed.active(inv,"origin:Large Form"))||(label.endsWith(" save")&&OriginCombat.advantage(p,label.substringBefore(" "),rollContext))||(label.endsWith(" check")&&rollContext=="Escape grapple"&&OriginCombat.advantage(p,label.substringBefore(" "),rollContext))
   val effective=if(racial)if(mode=="Disadvantage")"Normal" else "Advantage" else mode
   fun die():Int{val v=Random.nextInt(1,21);return if(v==1&&p.optJSONObject("nativeOrigin")?.optString("name") in listOf("Halfling","Lightfoot Halfling"))Random.nextInt(1,21) else v}
   val a=die();val b=if(effective=="Normal")a else die()

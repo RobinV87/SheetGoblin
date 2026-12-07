@@ -8,6 +8,7 @@ import org.json.JSONArray
 internal object EffectRounds {
  fun next(inv:JSONObject){
   inv.remove("nativeSavageSpent")
+  OriginTimed.next(inv)
   val concentration=inv.optJSONObject("concentration")
   val expires=concentration!=null&&!concentration.isNull("rounds")&&concentration.optInt("rounds")<=1
   if(expires)inv.remove("concentration") else if(concentration!=null&&!concentration.isNull("rounds"))concentration.put("rounds",concentration.optInt("rounds")-1)
@@ -35,6 +36,7 @@ internal object EffectRounds {
  fun mutate(action:(JSONObject)->Unit){val root=JSONObject(record.payload);action(root.getJSONObject("inventory"));onChange(record.copy(payload=root.toString()))}
  fun edit(i:Int){index=i;val e=effects.getOrNull(i);name=e?.optString("name").orEmpty();flat=(e?.optInt("flat")?:0).toString();dice=e?.optString("dice").orEmpty();rounds=if(e==null||e.isNull("rounds"))"" else e.optInt("rounds").toString();val a=e?.optJSONArray("targets");targets=if(e==null)setOf("attack") else (0 until (a?.length()?:0)).mapNotNull{a?.optString(it)}.toSet();concentration=e?.optBoolean("concentration")?:false;open=true}
  SectionTitle("Active effects")
+ OriginTimed.ids.filter{OriginTimed.active(inv,it)}.forEach{id->Text(id.removePrefix("origin:")+" · "+inv.getJSONObject("nativeOriginTimed").optInt(id)+" rounds");TextButton(enabled=!busy,onClick={mutate{OriginTimed.end(it,id)}}){Text("End effect")}}
  effects.forEachIndexed{i,e->Text("${e.optString("name")} · ${e.optString("flat")} ${e.optString("dice")} · "+if(e.isNull("rounds"))"Manual" else "${e.optInt("rounds")} rounds");Row{TextButton(enabled=!busy,onClick={edit(i)}){Text("Edit")};TextButton(enabled=!busy,onClick={mutate{it.getJSONArray("activeEffects").remove(i)}}){Text("Remove")}}}
  Row{TextButton(enabled=!busy,onClick={edit(-1)}){Text("Add effect")};TextButton(enabled=!busy,onClick={mutate{EffectRounds.next(it)}}){Text("Next round")}}
  if(open)AlertDialog(onDismissRequest={open=false},title={Text("Effect")},text={Column{

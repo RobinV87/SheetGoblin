@@ -13,11 +13,15 @@ internal object MagicInitiate {
  return OriginTraits.sync(row.copy(payload=root.toString()))
  }
  fun sync(inv:JSONObject,o:JSONObject,result:JSONArray){
- val m=o.optJSONObject("magicInitiate")?:return
- if(o.optString("feat")!="Magic Initiate")return
+ val primary=o.optJSONObject("magicInitiate")
+ if(o.optString("feat")=="Magic Initiate"&&primary!=null)grant(inv,primary,result,"feat:Magic Initiate")
+ val extra=o.optJSONArray("extraMagicInitiate")?:JSONArray()
+ SheetOverviewRules.objects(extra).forEach{m->grant(inv,m,result,"feat:Magic Initiate:"+m.optString("list"))}
+ }
+ fun addRepeat(o:JSONObject,list:String,a:String,b:String,s:String,ability:String){require(valid(list,a,b,s,ability));val extra=o.optJSONArray("extraMagicInitiate")?:JSONArray().also{o.put("extraMagicInitiate",it)};require(o.optJSONObject("magicInitiate")?.optString("list")!=list&&SheetOverviewRules.objects(extra).none{it.optString("list")==list});extra.put(JSONObject().put("list",list).put("a",a).put("b",b).put("spell",s).put("ability",ability))}
+ private fun grant(inv:JSONObject,m:JSONObject,result:JSONArray,id:String){
  val list=m.optString("list");val a=m.optString("a");val b=m.optString("b");val s=m.optString("spell");val ability=m.optString("ability")
  if(!valid(list,a,b,s,ability))return
- val id="feat:Magic Initiate"
  val resources=inv.optJSONArray("combatResources")?:JSONArray().also{inv.put("combatResources",it)}
  if(SheetOverviewRules.objects(resources).none{it.optString("id")==id})resources.put(JSONObject().put("id",id).put("name","Magic Initiate").put("max",1).put("remaining",1).put("recharge","long"))
  val concentration=setOf("Guidance","Resistance","Dancing Lights","Bane","Bless","Detect Evil and Good","Detect Magic","Detect Poison and Disease","Protection from Evil and Good","Shield of Faith","Entangle","Faerie Fire","Fog Cloud","Expeditious Retreat","Hideous Laughter","Silent Image","Sleep")
