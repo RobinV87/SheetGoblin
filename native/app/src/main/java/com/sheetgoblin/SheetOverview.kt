@@ -45,6 +45,8 @@ internal object SheetOverviewRules {
  val level=p.optInt("level",1).coerceIn(1,20)
  val pb=CharacterMath.proficiency(level)
  var detail by remember(record.id){mutableStateOf<Pair<String,List<SheetTerm>>?>(null)}
+ var pendingCast by remember(record.id){mutableStateOf<Pair<Int,Int>?>(null)}
+ var quickMagic by remember(record.id){mutableStateOf(false)}
  var result by remember(record.id){mutableStateOf("")}
  var mode by remember(record.id){mutableStateOf("Normal")}
  var skillsOpen by remember(record.id){mutableStateOf(false)}
@@ -52,7 +54,8 @@ internal object SheetOverviewRules {
  fun roll(label:String,terms:List<SheetTerm>){
   val a=Random.nextInt(1,21);val b=if(mode=="Normal")a else Random.nextInt(1,21)
   val kept=when(mode){"Advantage"->maxOf(a,b);"Disadvantage"->minOf(a,b);else->a}
-  val bonus=SheetOverviewRules.total(terms)
+  val target=when{label.endsWith(" attack")->"attack";label.endsWith(" save")->"save";label.endsWith(" check")->"check";else->"check"}
+  val bonus=SheetOverviewRules.total(terms)+SheetActions.variable(inv,target)
   result="$label: ${kept+bonus} (d20 $a"+(if(mode=="Normal")"" else ", $b; kept $kept")+", ${CharacterMath.signed(bonus)})"
   onChange(SheetOverviewRules.log(record,result))
  }
@@ -62,6 +65,8 @@ internal object SheetOverviewRules {
   Text("XP ${p.optInt("xp",c.optInt("xp"))} · Proficiency +$pb")
   Row{TextButton(enabled=!busy,onClick=onEdit){Text("Edit profile")};TextButton(onClick=onGear){Text("Equipment")};TextButton(onClick=onMagic){Text("Spellbook")}}
  }}
+ val acTerms=SheetActions.armorTerms(p,inv)
+ TextButton(onClick={detail="Armor class" to acTerms}){Text("AC ${SheetOverviewRules.total(acTerms)} · breakdown")}
  SectionTitle("Ability scores")
  Row{listOf("Normal","Advantage","Disadvantage").forEach{m->FilterChip(selected=mode==m,onClick={mode=m},label={Text(m)},modifier=Modifier.weight(1f))}}
  CharacterMath.abilities.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{k->
@@ -69,9 +74,9 @@ internal object SheetOverviewRules {
   Card(Modifier.weight(1f)){Column(Modifier.padding(6.dp)){
    Text(k,color=MaterialTheme.colorScheme.primary)
    Text("${SheetOverviewRules.score(p,k)}  (${CharacterMath.signed(SheetOverviewRules.total(terms))})")
-   TextButton(enabled=!busy,onClick={roll("$k check",terms)}){Text("Check")}
+   TextButton(enabled=!busy,onClick={roll("$k check",terms+SheetActions.effectTerms(inv,"check"))}){Text("Check")}
    val save=SheetOverviewRules.terms(p,k,SheetOverviewRules.trained(p,"saveProficiencies",k))
-   TextButton(enabled=!busy,onClick={roll("$k save",save)}){Text("Save ${CharacterMath.signed(SheetOverviewRules.total(save))}")}
+   TextButton(enabled=!busy,onClick={roll("$k save",save+SheetActions.effectTerms(inv,"save"))}){Text("Save ${CharacterMath.signed(SheetOverviewRules.total(save))}")}
    TextButton(onClick={detail="$k save" to save}){Text("Details")}
   }}
  }}}
@@ -79,19 +84,33 @@ internal object SheetOverviewRules {
  OutlinedButton(onClick={skillsOpen=!skillsOpen}){Text(if(skillsOpen)"Hide skills" else "Skills & proficiency")}
  if(skillsOpen){
   val map=mapOf("Acrobatics" to "DEX","Animal Handling" to "WIS","Arcana" to "INT","Athletics" to "STR","Deception" to "CHA","History" to "INT","Insight" to "WIS","Intimidation" to "CHA","Investigation" to "INT","Medicine" to "WIS","Nature" to "INT","Perception" to "WIS","Performance" to "CHA","Persuasion" to "CHA","Religion" to "INT","Sleight of Hand" to "DEX","Stealth" to "DEX","Survival" to "WIS")
-  map.forEach{(name,k)->val terms=SheetOverviewRules.terms(p,k,SheetOverviewRules.trained(p,"skillProficiencies",name));Row{TextButton(enabled=!busy,onClick={roll(name,terms)},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")};TextButton(onClick={detail=name to terms}){Text("Details")}}}
+  map.forEach{(name,k)->val terms=SheetOverviewRules.terms(p,k,SheetOverviewRules.trained(p,"skillProficiencies",name));Row{TextButton(enabled=!busy,onClick={roll(name,terms+SheetActions.effectTerms(inv,"check"))},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")};TextButton(onClick={detail=name to terms}){Text("Details")}}}
  }
  SectionTitle("Equipped attacks")
  val weapons=SheetOverviewRules.objects(inv.optJSONArray("items")).filter{it.optBoolean("equipped")&&it.optString("category")=="weapon"&&it.optString("locationId").isEmpty()}
  if(weapons.isEmpty())Text("No equipped weapons")
- weapons.forEach{w->val name=w.optString("name");val k=w.optString("nativeAttackAbility","STR");val terms=SheetOverviewRules.terms(p,k,w.optBoolean("nativeAttackProficient"));Row{TextButton(enabled=!busy,onClick={roll(name,terms)},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")};TextButton(onClick={detail=name to terms}){Text("Details")}};Text("Damage: ${w.optString("nativeDamageDice","Not configured")}")}
+ weapons.forEach{w->val name=w.optString("name");val k=w.optString("nativeAttackAbility","STR");val terms=SheetOverviewRules.terms(p,k,w.optBoolean("nativeAttackProficient"))+SheetActions.effectTerms(inv,"attack");Row{TextButton(enabled=!busy,onClick={roll("$name attack",terms)},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")};TextButton(onClick={detail=name to terms}){Text("Details")}};TextButton(enabled=!busy&&w.optString("nativeDamageDice").matches(Regex("[1-9][0-9]?d(4|6|8|10|12|20|100)")),onClick={val damage=(SheetActions.dice(w.optString("nativeDamageDice"))+CharacterMath.modifier(SheetOverviewRules.score(p,k))).coerceAtLeast(0);result="$name damage: $damage";onChange(SheetOverviewRules.log(record,result))}){Text("Roll damage · ${w.optString("nativeDamageDice","Not configured")}")}}
  SectionTitle("Spellcasting")
  val pools=SheetOverviewRules.objects(inv.optJSONArray("spellSlots"))
  if(pools.isEmpty())Text("No spell slots")
  pools.forEach{s->Text("Level ${s.optInt("level")} · ${(s.optInt("max")-s.optInt("used")).coerceAtLeast(0)}/${s.optInt("max")}"+if(s.optBoolean("regainOnShortRest"))" · Pact" else "")}
  val spells=SheetOverviewRules.objects(inv.optJSONArray("spells"))
  spells.map{LoadoutRules.spellAbility(it,inv.optString("nativeCastingAbility","INT"))}.distinct().forEach{k->val terms=SheetOverviewRules.terms(p,k,true,8);TextButton(onClick={detail="$k spell save DC" to terms}){Text("$k spell DC ${SheetOverviewRules.total(terms)} · details")}}
- TextButton(onClick=onMagic){Text("Open spellbook to cast")}
+ OutlinedButton(onClick={quickMagic=!quickMagic}){Text(if(quickMagic)"Hide quick casting" else "Quick casting")}
+ fun requestCast(i:Int,j:Int){if(SheetActions.concentrating(spells[i])&&inv.optJSONObject("concentration")!=null)pendingCast=i to j else runCatching{SheetActions.cast(record,i,j)}.onSuccess{onChange(it)}.onFailure{result=it.message?:"Cast failed"}}
+ if(quickMagic)spells.forEachIndexed{i,spell->
+  Text(spell.optString("name"))
+  val l=spell.optInt("level")
+  if(l==0)TextButton(enabled=!busy,onClick={requestCast(i,-1)}){Text("Cast cantrip")}
+  if(l>0&&spell.optBoolean("ritual"))TextButton(enabled=!busy,onClick={requestCast(i,-2)}){Text("Cast ritual")}
+  pools.forEachIndexed{j,slot->if(!spell.optBoolean("ritualOnly")&&SpellMath.eligible(l,slot.optInt("level"),slot.optInt("used"),slot.optInt("max")))TextButton(enabled=!busy,onClick={requestCast(i,j)}){Text("Cast level ${slot.optInt("level")}"+if(slot.optBoolean("regainOnShortRest"))" Pact" else "")}}
+ }
+ pendingCast?.let{(i,j)->AlertDialog(onDismissRequest={pendingCast=null},title={Text("Replace concentration?")},confirmButton={TextButton(enabled=!busy,onClick={runCatching{SheetActions.cast(record,i,j,true)}.onSuccess{onChange(it)}.onFailure{result=it.message?:"Cast failed"};pendingCast=null}){Text("Cast")}},dismissButton={TextButton(onClick={pendingCast=null}){Text("Cancel")}})}
+ TextButton(onClick=onMagic){Text("Open spellbook")}
+ SectionTitle("Active effects")
+ SheetOverviewRules.objects(inv.optJSONArray("activeEffects")).forEach{e->Text("${e.optString("name")} · ${CharacterMath.signed(e.optInt("flat"))} ${e.optString("dice")}")}
+ PortraitPanel(record,busy,onChange)
+ LevelPanel(record,busy,onChange)
  OutlinedButton(onClick={featuresOpen=!featuresOpen}){Text(if(featuresOpen)"Hide features & traits" else "Features & traits")}
  if(featuresOpen){val features=SheetOverviewRules.features(p);if(features.isEmpty())Text("No recorded features");features.forEach{Text(it)}}
  detail?.let{(name,terms)->AlertDialog(onDismissRequest={detail=null},title={Text(name)},text={Column{terms.forEach{Text("${it.label}: ${CharacterMath.signed(it.value)}")};HorizontalDivider();Text("Total: ${SheetOverviewRules.total(terms)}");Text("Recorded fixed modifiers only; situational effects are not included.")}},confirmButton={TextButton(onClick={detail=null}){Text("Done")}})}
