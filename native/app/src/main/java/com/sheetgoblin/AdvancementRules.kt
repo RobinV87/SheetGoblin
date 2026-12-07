@@ -29,8 +29,8 @@ internal object AdvancementRules {
   picks.values.filter{it.startsWith("ASI:")}.forEach{pick->pick.removePrefix("ASI:").split(",").forEach{key->val i=CharacterMath.abilities.indexOf(key);if(i>=0)result[i]++}}
   return result
  }
- fun valid(base:List<Int>,origin:List<Int>,picks:Map<String,String>,classes:List<ClassChoice>,edition:String,trained:Set<String>,background:Set<String>):Boolean {
-  if(base.size!=6||!originValid(origin,edition)||classes.isEmpty())return false
+ fun valid(base:List<Int>,origin:List<Int>,picks:Map<String,String>,classes:List<ClassChoice>,edition:String,trained:Set<String>,background:Set<String>,rule:OriginRule?=null):Boolean {
+  if(base.size!=6||!OriginRules.validBonus(rule,edition,origin)||classes.isEmpty())return false
   if(trained.size!=skillCount(classes.first().name)||!eligible(classes.first().name,edition).containsAll(trained)||background.size!=2||!skills.containsAll(background)||trained.any{it in background})return false
   if(picks.keys!=slots(classes,edition).toSet())return false
   if(picks.any{(key,value)->if(value.startsWith("ASI:")){val a=value.removePrefix("ASI:").split(",");a.size!=2||!CharacterMath.abilities.containsAll(a)||(edition=="2024"&&key.endsWith(":19"))}else !value.startsWith("Feat:")||value.removePrefix("Feat:").isBlank()})return false
@@ -40,8 +40,8 @@ internal object AdvancementRules {
   val sub=ClassRules.subclassLevel(c.name,edition)
   listOf("${c.name} 1: Starting class features") + (if(c.level>=sub)listOf("${c.name} $sub: Subclass features")else emptyList()) + (if(c.level>=5&&c.name in listOf("Barbarian","Fighter","Monk","Paladin","Ranger"))listOf("${c.name} 5: Extra Attack")else emptyList())
  }
- fun apply(row:CharacterRecord,base:List<Int>,origin:List<Int>,picks:Map<String,String>,classes:List<ClassChoice>,edition:String,trained:Set<String>,background:Set<String>):CharacterRecord{
-  require(valid(base,origin,picks,classes,edition,trained,background))
+ fun apply(row:CharacterRecord,base:List<Int>,origin:List<Int>,picks:Map<String,String>,classes:List<ClassChoice>,edition:String,trained:Set<String>,background:Set<String>,rule:OriginRule?=null):CharacterRecord{
+  require(valid(base,origin,picks,classes,edition,trained,background,rule))
   val scores=finalScores(base,origin,picks)
   val root=JSONObject(row.payload);val c=root.getJSONObject("character")
   val stats=JSONObject();CharacterMath.abilities.forEachIndexed{i,k->stats.put(k,scores[i])}
