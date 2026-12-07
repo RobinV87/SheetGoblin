@@ -97,7 +97,7 @@ internal object SheetOverviewRules {
  SectionTitle("Equipped attacks")
  val weapons=SheetOverviewRules.objects(inv.optJSONArray("items")).filter{it.optBoolean("equipped")&&it.optString("category")=="weapon"&&it.optString("locationId").isEmpty()}
  if(weapons.isEmpty())Text("No equipped weapons")
- weapons.forEach{w->val name=w.optString("name");val k=w.optString("nativeAttackAbility","STR");val terms=SheetOverviewRules.terms(p,k,w.optBoolean("nativeAttackProficient"))+SheetActions.effectTerms(inv,"attack");Row{TextButton(enabled=!busy,onClick={roll("$name attack",terms)},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")};TextButton(onClick={detail=name to terms}){Text("Details")}};TextButton(enabled=!busy&&w.optString("nativeDamageDice").matches(Regex("[1-9][0-9]?d(4|6|8|10|12|20|100)")),onClick={val damage=(SheetActions.dice(w.optString("nativeDamageDice"))+CharacterMath.modifier(SheetOverviewRules.score(p,k))).coerceAtLeast(0);result="$name damage: $damage";onChange(SheetOverviewRules.log(record,result))}){Text("Roll damage · ${w.optString("nativeDamageDice","Not configured")}")}}
+ weapons.forEach{w->val name=w.optString("name");val k=w.optString("nativeAttackAbility","STR");val terms=SheetOverviewRules.terms(p,k,(w.optBoolean("nativeAttackProficient")||OriginBenefits.weaponProficient(p,name)))+SheetActions.effectTerms(inv,"attack");Row{TextButton(enabled=!busy,onClick={roll("$name attack",terms)},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")};TextButton(onClick={detail=name to terms}){Text("Details")}};TextButton(enabled=!busy&&w.optString("nativeDamageDice").matches(Regex("[1-9][0-9]?d(4|6|8|10|12|20|100)")),onClick={val damage=(SheetActions.dice(w.optString("nativeDamageDice"))+CharacterMath.modifier(SheetOverviewRules.score(p,k))).coerceAtLeast(0);result="$name damage: $damage";onChange(SheetOverviewRules.log(record,result))}){Text("Roll damage · ${w.optString("nativeDamageDice","Not configured")}")}}
  SectionTitle("Spellcasting")
  val pools=SheetOverviewRules.objects(inv.optJSONArray("spellSlots"))
  if(pools.isEmpty())Text("No spell slots")
@@ -122,6 +122,7 @@ internal object SheetOverviewRules {
  OutlinedButton(onClick={featuresOpen=!featuresOpen}){Text(if(featuresOpen)"Hide features & traits" else "Features & traits")}
  if(featuresOpen){
  p.optJSONObject("nativeOrigin")?.let{o->OutlinedButton(onClick={originReference=!originReference}){Text(if(originReference)"Hide SRD origin reference" else "Read SRD origin reference")};if(originReference){val reference=remember(o.optString("edition")){runCatching{OriginReference.read(context,o.optString("edition"))}.getOrElse{"Reference unavailable"}};Text(reference)}}
-val features=SheetOverviewRules.features(p);if(features.isEmpty())Text("No recorded features");features.forEach{Text(it)}}
+OriginBenefits.descriptions(p).forEach{(name,description)->Text(name);Text(description)}
+ val features=SheetOverviewRules.features(p);if(features.isEmpty())Text("No recorded features");features.forEach{Text(it)}}
  detail?.let{(name,terms)->AlertDialog(onDismissRequest={detail=null},title={Text(name)},text={Column{terms.forEach{Text("${it.label}: ${CharacterMath.signed(it.value)}")};HorizontalDivider();Text("Total: ${SheetOverviewRules.total(terms)}");Text("Recorded fixed modifiers only; situational effects are not included.")}},confirmButton={TextButton(onClick={detail=null}){Text("Done")}})}
 }
