@@ -72,12 +72,12 @@ Status: I = implementation present, P = partial, M = manual reference only, O = 
 | Feat / benefit | Status | Remaining |
 |---|---|---|
 | Alert: initiative proficiency | P | Dashboard roll and display apply PB; other paths need consistency |
-| Alert: initiative swap | O | Willing ally, incapacitation checks, immediate swap |
-| Magic Initiate: two cantrips and level 1 spell | P | Creator selection and validation against pp.38,44,79; existing characters pending |
+| Alert: initiative swap | P | Manual ally confirmation and local initiative swap; shared combat roster and strict timing pending |
+| Magic Initiate: two cantrips and level 1 spell | P | Creator selection and validation against pp.38,44,79; existing-character configuration panel added |
 | Magic Initiate: ability, prepared spell, free use and slots | P | Spell records and free-use resource integrated; MagicInitiateTest; device tests pending |
-| Magic Initiate: level-up replacement, repeatable different list | O | Advancement integration |
-| Skilled: three skill/tool proficiencies | P | Creator selection and grants; SkilledTest; existing-character choices, full tool catalog and repeatability remain |
-| Savage Attacker: two weapon dice rolls | P | Weapon UI and persisted spent flag implemented; manual next-turn reset; device tests pending |
+| Magic Initiate: level-up replacement, repeatable different list | P | Single replacement after level increase; repeatable distinct lists and advancement integration pending |
+| Skilled: three skill/tool proficiencies | P | Creator selection and grants; SkilledTest; existing-character missing choices supported; additive grants tested; repeatable feat acquisition and full tool catalog remain |
+| Savage Attacker: two weapon dice rolls | P | Weapon UI and persisted spent flag implemented; manual next-turn and next-round reset; full turn tracking and device tests pending |
 
 ## Upgrade and verification gates
 

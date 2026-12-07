@@ -8,7 +8,8 @@ internal object MagicInitiate {
  fun configure(row:CharacterRecord,list:String,a:String,b:String,s:String,ability:String):CharacterRecord{
  require(valid(list,a,b,s,ability))
  val root=JSONObject(row.payload);val c=root.getJSONObject("character");val o=c.getJSONObject("nativeOrigin");require(o.optString("feat")=="Magic Initiate")
- o.put("magicInitiate",JSONObject().put("list",list).put("a",a).put("b",b).put("spell",s).put("ability",ability))
+ val previous=o.optJSONObject("magicInitiate");if(previous!=null){require(previous.optString("list")==list&&previous.optString("ability")==ability);require(c.optInt("level",1)>previous.optInt("changedAt",1));require(listOf(previous.optString("a")!=a,previous.optString("b")!=b,previous.optString("spell")!=s).count{it}==1)}
+ o.put("magicInitiate",JSONObject().put("changedAt",c.optInt("level",1)).put("list",list).put("a",a).put("b",b).put("spell",s).put("ability",ability))
  return OriginTraits.sync(row.copy(payload=root.toString()))
  }
  fun sync(inv:JSONObject,o:JSONObject,result:JSONArray){
