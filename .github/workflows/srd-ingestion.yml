@@ -1,0 +1,30 @@
+name: SRD source ingestion
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'native/tools/**'
+      - '.github/workflows/srd-ingestion.yml'
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: python3 -m unittest discover -s native/tools -p 'test_*.py'
+      - name: Extract official documents
+        run: |
+          if test -f native/tools/srd-lock.json; then
+            python3 native/tools/ingest_srd.py --lock native/tools/srd-lock.json --output generated
+          else
+            python3 native/tools/ingest_srd.py --lock generated-lock.json --initialize-lock --output generated
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: srd-reference-candidate
+          path: |
+            generated/
+            generated-lock.json
+            native/tools/srd-lock.json
