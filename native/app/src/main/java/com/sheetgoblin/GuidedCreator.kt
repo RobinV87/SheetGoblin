@@ -55,6 +55,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  var race by remember { mutableStateOf(draft.optString("race")) }
  var customOrigin by remember { mutableStateOf(draft.optBoolean("customOrigin",draft.optString("race").isNotBlank() && OriginRules.find(draft.optString("edition","2014"),draft.optString("race"))==null)) }
  var extraLanguages by remember { mutableStateOf(draft.optString("extraLanguages")) }
+ var skilled by remember { mutableStateOf(draft.optJSONArray("skilled")?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}?:emptySet()) }
  var originFeat by remember { mutableStateOf(draft.optString("originFeat")) }
  var originAbility by remember { mutableStateOf(draft.optString("originAbility","CHA")) }
  var originCantrip by remember { mutableStateOf(draft.optString("originCantrip")) }
@@ -106,7 +107,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
   val data = JSONObject().put("step",step).put("name",name).put("race",race).put("class",clazz)
    .put("background",background).put("mode",mode).put("scores",JSONArray(scores))
    .put("edition",edition).put("primaryLevel",primaryLevel).put("subclass",subclass).put("extra",extra).put("extraLevel",extraLevel).put("extraSubclass",extraSubclass)
-  data.put("originFeat",originFeat).put("originAbility",originAbility).put("originCantrip",originCantrip)
+  data.put("skilled",JSONArray(skilled.toList())).put("originFeat",originFeat).put("originAbility",originAbility).put("originCantrip",originCantrip)
   data.put("extraLanguages",extraLanguages).put("originTool",originTool)
   data.put("customOrigin",customOrigin).put("originOption",originOption).put("originSize",originSize).put("racialSkills",JSONArray(racialSkills.toList()))
   data.put("origin",JSONArray(origin)).put("trained",JSONArray(trained.toList())).put("backgroundSkills",JSONArray(backgroundSkills.toList())).put("picks",JSONObject(picks))
@@ -117,7 +118,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  val validIdentity=name.trim().length in 1..120
  val validProfile=(rule?.name!="Human"||edition!="2024"||originFeat in OriginFeats.names)&&(rule?.name!="High Elf"||edition!="2014"||originCantrip.isNotBlank())&&(rule==null||OriginChoices.valid(rule.name,edition,extraLanguages,originTool))&&(customOrigin||rule!=null)&&(rule==null||rule.options.isEmpty()||originOption in rule.options)&&race.isNotBlank()&&clazz in ClassRules.rules&&background.isNotBlank()&&classes.sumOf{it.level}<=20&&classes.map{it.name}.distinct().size==classes.size
  val validClasses=ClassRules.valid(classes,finalScores)
- val validChoices=OriginRules.validBonus(rule,edition,effectiveOrigin)&&validRacialSkills&&AdvancementRules.valid(scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule)
+ val validChoices=(rule?.name!="Human"||edition!="2024"||originFeat!="Skilled"||OriginFeats.skilledValid(skilled,trained+backgroundSkills+racialSkills))&&OriginRules.validBonus(rule,edition,effectiveOrigin)&&validRacialSkills&&AdvancementRules.valid(scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule)
  val validStats=CreatorRules.validScores(mode,scores)
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -187,6 +188,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
       TextButton(enabled=if(rule?.name=="Half-Elf"&&edition=="2014")i<5&&origin[i]<1&&origin.sum()<4 else (rule==null||edition=="2024")&&origin[i]<2&&origin.sum()<3,onClick={origin=origin.toMutableList().apply{this[i]++};persist()}){Text("+")}
      }
     }
+    if(rule?.name=="Human"&&edition=="2024"&&originFeat=="Skilled"){Text("Skilled: choose three skills or tools");(AdvancementRules.skills+OriginFeats.tools).forEach{k->FilterChip(selected=k in skilled,onClick={skilled=if(k in skilled)skilled-k else skilled+k;persist()},enabled=k in skilled||(skilled.size<3&&k !in trained&&k !in backgroundSkills&&k !in racialSkills),label={Text(k)})}}
     if(skillCount>0){Text("Origin skills (choose $skillCount)");racialPool.forEach{k->FilterChip(selected=k in racialSkills,onClick={racialSkills=if(k in racialSkills)racialSkills-k else racialSkills+k;persist()},enabled=k in racialSkills||(racialSkills.size<skillCount&&k !in trained&&k !in backgroundSkills),label={Text(k)})}}
     Text("Background skills (choose 2)")
     AdvancementRules.skills.forEach{skill->FilterChip(selected=skill in backgroundSkills,onClick={backgroundSkills=if(skill in backgroundSkills)backgroundSkills-skill else backgroundSkills+skill;trained=trained-skill;persist()},enabled=skill in backgroundSkills||(backgroundSkills.size<2&&skill !in racialSkills&&skill !in rule?.skills.orEmpty()),label={Text(skill)})}
@@ -255,13 +257,13 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    OutlinedButton(enabled=step>0&&!busy,onClick={step--;persist()}) { Text("Previous") }
    Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;3->validChoices;4->validLoadout;else->validIdentity&&validProfile&&validStats&&validClasses&&validChoices&&validLoadout},onClick={
     if(step<5){step++;persist()} else {
-     try { onCreate(OriginFeats.apply(OriginChoices.apply(OriginRules.apply(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!,shield),rule,edition,originOption,if(rule?.size=="Choice")originSize else rule?.size?:"Medium",racialSkills),extraLanguages,originTool),originFeat,originAbility,originCantrip)) { prefs.edit().remove("draft").apply() } }
+     try { onCreate(OriginFeats.apply(OriginChoices.apply(OriginRules.apply(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!,shield),rule,edition,originOption,if(rule?.size=="Choice")originSize else rule?.size?:"Medium",racialSkills),extraLanguages,originTool),originFeat,originAbility,originCantrip,skilled)) { prefs.edit().remove("draft").apply() } }
      catch(e:Exception){error=e.message?:"Invalid character"}
     }
    }) { Text(if(step==5)"Create character" else "Next") }
   }
  }
- if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";customOrigin=false;extraLanguages="";originTool="";originOption="";originSize="Medium";racialSkills=emptySet();clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();weapon="";armor="";shield=false;gold="0";gear="";spellText="";persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+ if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;skilled=emptySet();originFeat="";name="";race="";customOrigin=false;extraLanguages="";originTool="";originOption="";originSize="Medium";racialSkills=emptySet();clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();weapon="";armor="";shield=false;gold="0";gear="";spellText="";persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
 }
 
 @Composable private fun ClassPicker(value:String,allowNone:Boolean=false,onPick:(String)->Unit){

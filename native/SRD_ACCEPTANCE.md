@@ -71,12 +71,12 @@ Status: I = implementation present, P = partial, M = manual reference only, O = 
 
 | Feat / benefit | Status | Remaining |
 |---|---|---|
-| Alert: initiative proficiency | P | Dashboard roll applies PB; display and other paths need consistency |
+| Alert: initiative proficiency | P | Dashboard roll and display apply PB; other paths need consistency |
 | Alert: initiative swap | O | Willing ally, incapacitation checks, immediate swap |
 | Magic Initiate: two cantrips and level 1 spell | O | Same Cleric/Druid/Wizard list validation and selection |
 | Magic Initiate: ability, prepared spell, free use and slots | O | Integrate spell records and resource |
 | Magic Initiate: level-up replacement, repeatable different list | O | Advancement integration |
-| Skilled: three skill/tool proficiencies | O | Selection, duplicate checks, actual proficiency grants, repeatability |
+| Skilled: three skill/tool proficiencies | P | Creator selection and grants; SkilledTest; existing-character choices, full tool catalog and repeatability remain |
 | Savage Attacker: two weapon dice rolls | P | OriginActions.weaponDamage helper tested; UI and once-per-turn state not wired |
 
 ## Upgrade and verification gates

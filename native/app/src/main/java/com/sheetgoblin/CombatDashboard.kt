@@ -59,7 +59,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Character sheet",style=MaterialTheme.typography.headlineMedium);OutlinedButton(onClick=onEdit,enabled=!busy){Text("Edit sheet")}}
   Text("Level $level · ${profile.optString("class")} · PB +$pb")
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){StatTile("Armor class",LoadoutRules.effectiveAc(inv,mod("DEX"),inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?:profile.optInt("ac",10)).toString(),Modifier.weight(1f));StatTile("Initiative",CharacterMath.signed(mod("DEX")),Modifier.weight(1f));StatTile("Speed",profile.optString("speed","30")+" ft",Modifier.weight(1f))}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){StatTile("Armor class",LoadoutRules.effectiveAc(inv,mod("DEX"),inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?:profile.optInt("ac",10)).toString(),Modifier.weight(1f));StatTile("Initiative",CharacterMath.signed(mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0),Modifier.weight(1f));StatTile("Speed",profile.optString("speed","30")+" ft",Modifier.weight(1f))}
 
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(enabled=!busy,onClick={rest="short"}){Text("Short rest")};OutlinedButton(enabled=!busy,onClick={rest="long"}){Text("Long rest")}}
   Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -83,7 +83,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   OutlinedTextField(ac,{ac=it},label={Text("Base armor class")})
   OutlinedTextField(speed,{speed=it},label={Text("Speed (ft)")})
   OutlinedButton(enabled=!busy&&ac.toIntOrNull()?.let{it in 0..99}==true&&speed.toIntOrNull()?.let{it in 0..999}==true,onClick={change{c,i->val p=c.optJSONObject("sheet")?:c;p.put("speed",speed.toInt());val armor=i.optJSONObject("armorClass")?:JSONObject();armor.put("value",ac.toInt());i.put("armorClass",armor);i.put("nativeAutoAc",false)}}){Text("Save combat stats")}
-  Text("Initiative ${CharacterMath.signed(mod("DEX"))}")
+  Text("Initiative ${CharacterMath.signed(mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0)}")
   }
   SectionTitle("Death saves")
   for(k in listOf("successes","failures")){
