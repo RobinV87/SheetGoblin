@@ -44,12 +44,14 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   onChange(record.copy(payload=copy.toString()))
  }
  fun setHealth(h:Health){change{_,i->val obj=i.optJSONObject("hp")?:JSONObject();obj.put("current",h.current).put("max",h.max).put("temp",h.temp);i.put("hp",obj)}}
+ val rollD20=rememberD20Roller(record.id,character,busy)
  fun check(label:String,bonus:Int){
-  val a=Random.nextInt(1,21);val b=if(mode=="Normal") a else Random.nextInt(1,21)
-  val kept=when(mode){"Advantage"->maxOf(a,b);"Disadvantage"->minOf(a,b);else->a}
-  val result="$label: ${kept+bonus} (d20: $a"+(if(mode=="Normal") "" else ", $b; kept $kept")+", modifier ${CharacterMath.signed(bonus)})"
-  roll=result
-  change{_,i->if(label=="Initiative")i.put("nativeInitiative",kept+bonus).put("nativeAlertSwapPending",true) else i.remove("nativeAlertSwapPending");val old=i.optJSONArray("rollLog")?:JSONArray();val log=JSONArray().put(JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("text",result).put("at",System.currentTimeMillis()));for(j in 0 until minOf(old.length(),99))log.put(old.get(j));i.put("rollLog",log)}
+  rollD20(mode){rolled->
+   val total=rolled.kept+bonus
+   val result="$label: $total (d20: ${rolled.detail}, modifier ${CharacterMath.signed(bonus)})"
+   roll=result
+   change{_,i->if(label=="Initiative")i.put("nativeInitiative",total).put("nativeAlertSwapPending",true) else i.remove("nativeAlertSwapPending");val old=i.optJSONArray("rollLog")?:JSONArray();val log=JSONArray().put(JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("text",result).put("at",System.currentTimeMillis()));for(j in 0 until minOf(old.length(),99))log.put(old.get(j));i.put("rollLog",log)}
+  }
  }
  val n=amount.toIntOrNull()?.takeIf{it in 0..9999}
  val endurance=SheetOverviewRules.objects(inv.optJSONArray("combatResources")).firstOrNull{it.optString("id")=="origin:Relentless Endurance"&&it.optInt("remaining")>0}

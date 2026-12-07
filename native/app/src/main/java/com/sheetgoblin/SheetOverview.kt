@@ -58,16 +58,16 @@ private data class WeaponDamagePrompt(val name:String,val dice:String,val modifi
  var featuresOpen by remember(record.id){mutableStateOf(false)}
  var originReference by remember(record.id){mutableStateOf(false)}
  val context=androidx.compose.ui.platform.LocalContext.current
+ val rollD20=rememberD20Roller(record.id,c,busy)
  fun roll(label:String,terms:List<SheetTerm>){
   val racial=(label=="STR check"&&OriginTimed.active(inv,"origin:Large Form"))||(label.endsWith(" save")&&OriginCombat.advantage(p,label.substringBefore(" "),rollContext))||(label.endsWith(" check")&&rollContext=="Escape grapple"&&OriginCombat.advantage(p,label.substringBefore(" "),rollContext))
   val effective=if(racial)if(mode=="Disadvantage")"Normal" else "Advantage" else mode
-  fun die():Int{val v=Random.nextInt(1,21);return if(v==1&&p.optJSONObject("nativeOrigin")?.optString("name") in listOf("Halfling","Lightfoot Halfling"))Random.nextInt(1,21) else v}
-  val a=die();val b=if(effective=="Normal")a else die()
-  val kept=when(effective){"Advantage"->maxOf(a,b);"Disadvantage"->minOf(a,b);else->a}
   val target=when{label.endsWith(" attack")->"attack";label.endsWith(" save")->"save";label.endsWith(" check")->"check";else->"check"}
   val bonus=SheetOverviewRules.total(terms)+SheetActions.variable(inv,target)
-  result="$label: ${kept+bonus} (d20 $a"+(if(effective=="Normal")"" else ", $b; kept $kept")+", ${CharacterMath.signed(bonus)})"
-  onChange(SheetOverviewRules.log(record,result))
+  rollD20(effective){rolled->
+   result="$label: ${rolled.kept+bonus} (d20 ${rolled.detail}, ${CharacterMath.signed(bonus)})"
+   onChange(SheetOverviewRules.log(record,result))
+  }
  }
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
   Text("${p.optString("race")} · ${p.optString("background")}",style=MaterialTheme.typography.labelLarge)

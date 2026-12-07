@@ -20,7 +20,7 @@ Status: I = implementation present, P = partial, M = manual reference only, O = 
 | Fey Ancestry, Trance | 4 | P, OriginCombat, OriginBenefits | Explicit magical sleep blocked; rest context pending |
 | Elf Weapon Training | 4 | I, OriginBenefits | Weapon path coverage |
 | Cantrip, Extra Language | 4 | P, OriginMagic, OriginChoices | Wizard list validation |
-| Lightfoot Halfling: Lucky, Brave | 4 | P, SheetOverview, OriginCombat | Optional reroll, dashboard paths |
+| Lightfoot Halfling: Lucky, Brave | 4 | P, SheetOverview, OriginCombat | Optional reroll on sheet, initiative and inventory attack rolls; Android device check pending |
 | Halfling Nimbleness, Naturally Stealthy | 5 | M | Movement/hide guidance |
 | Human: extra language | 5 | I, OriginChoices | Language validation |
 | Dragonborn: Draconic Ancestry, Breath Weapon, Damage Resistance | 5–6 | P, OriginTraits, OriginCombat, OriginActions | Shape/save/DC display and action context; OriginTraitsTest, OriginActionsTest |
@@ -57,7 +57,7 @@ Status: I = implementation present, P = partial, M = manual reference only, O = 
 | Stone's Endurance | 85 | P, OriginCombat, CombatDashboard | Optional reaction spends one use and reduces damage before resistance and temporary HP; reaction availability is player-managed; Android device check pending |
 | Storm's Thunder | 86 | P, OriginActions | Damage trigger, distance |
 | Large Form, Powerful Build | 86 | P, OriginCombat, OriginTraits | Timed size/speed/STR checks implemented; carrying capacity and space validation pending |
-| Halfling: Brave, Luck | 86 | P, SheetOverview, OriginCombat | Optional reroll and all D20 paths |
+| Halfling: Brave, Luck | 86 | P, SheetOverview, OriginCombat | Optional reroll on sheet, initiative and inventory attack rolls; death saves are manual; Android device check pending |
 | Halfling Nimbleness, Naturally Stealthy | 86 | M | Movement/hide context |
 | Human: Resourceful | 86 | P, CombatDashboard | Verify grant and implement inspiration spending |
 | Skillful | 86 | I, OriginRules | Skill choice regression |
@@ -85,4 +85,4 @@ OriginUpgradeTest checks legacy passthrough, resource fields, spent uses, HP and
 
 ## Final batch verification
 
-OriginTimedTest and RepeatMagicTest added. Existing custom fields on unchanged generated spells are merged; no destructive migration is intended. Full migration regression, Android device checks, contextual History expertise, optional Luck, clockwork devices, High Elf cantrip replacement, inspiration spending, language/tool completeness, and all other open rows above remain outstanding. Repeatable grants currently require a native origin and recorded advancement choices; 2014 isolation and duplicate feat eligibility require further validation. No phase completion claim.
+OriginTimedTest and RepeatMagicTest added. Existing custom fields on unchanged generated spells are merged; no destructive migration is intended. Full migration regression, Android device checks, contextual History expertise, clockwork devices, High Elf cantrip replacement, inspiration spending, language/tool completeness, and all other open rows above remain outstanding. Repeatable grants currently require a native origin and recorded advancement choices; 2014 isolation and duplicate feat eligibility require further validation. No phase completion claim.
