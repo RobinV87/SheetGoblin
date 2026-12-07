@@ -22,7 +22,7 @@ internal object SheetOverviewRules {
  }
  fun features(p:JSONObject):List<String>{
   val result=mutableListOf<String>()
-  for(key in listOf("nativeOriginResistances","nativeOriginCantrips","nativeOriginTraits","nativeClassMilestones","features","traits","highlights","feats")){
+  for(key in listOf("nativeOriginLanguages","nativeOriginTools","nativeOriginWeapons","nativeOriginResistances","nativeOriginCantrips","nativeOriginTraits","nativeClassMilestones","features","traits","highlights","feats")){
    val a=p.optJSONArray(key)?:continue
    for(i in 0 until a.length()){val obj=a.optJSONObject(i);val label=if(obj!=null)obj.optString("name",obj.optString("title")) else a.optString(i);if(label.isNotBlank())result.add(label)}
   }
