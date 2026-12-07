@@ -18,6 +18,7 @@ internal object OriginMagic {
  val l=if(u.name.endsWith("(level 2)")||n in listOf("Darkness","Hold Person","Ray of Enfeeblement","Misty Step","Pass without Trace"))2 else 1
  add(n,l,"origin:"+u.name)
  }
+ MagicInitiate.sync(inv,o,result)
  inv.put("spells",result)
  }
  fun slotAllowed(s:JSONObject)=!s.optBoolean("nativeOriginSpell")||s.optBoolean("nativeSlotAllowed")
