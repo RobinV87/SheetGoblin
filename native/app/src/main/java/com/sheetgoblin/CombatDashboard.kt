@@ -24,6 +24,8 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  val max=hp.optInt("max",profile.optInt("hp",0)).coerceAtLeast(0)
  val health=Health(hp.optInt("current",max).coerceIn(0,max),max,hp.optInt("temp",0).coerceAtLeast(0))
  var amount by remember(record.id){mutableStateOf("1")}
+ var damageType by remember(record.id){mutableStateOf("Untyped")}
+ var damageMenu by remember{mutableStateOf(false)}
  var condition by remember(record.id){mutableStateOf("")}
  var ac by remember(record.id){mutableStateOf(inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?.toString()?:profile.optInt("ac",10).toString())}
  var speed by remember(record.id){mutableStateOf(profile.optString("speed","30"))}
@@ -65,7 +67,9 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
    LinearProgressIndicator(progress={if(max>0)health.current.toFloat()/max else 0f},modifier=Modifier.fillMaxWidth())
    Text("Temporary HP: ${health.temp}")
    OutlinedTextField(amount,{amount=it},label={Text("Amount")},singleLine=true)
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(enabled=!busy&&n!=null,onClick={setHealth(health.damage(n!!))}){Text("Damage")};Button(enabled=!busy&&n!=null,onClick={setHealth(health.heal(n!!))}){Text("Heal")}}
+   Box{OutlinedButton(onClick={damageMenu=true}){Text("Damage type: $damageType")};DropdownMenu(expanded=damageMenu,onDismissRequest={damageMenu=false}){OriginCombat.damageTypes.forEach{t->DropdownMenuItem(text={Text(t)},onClick={damageType=t;damageMenu=false})}}}
+   if(n!=null&&OriginCombat.damage(n,damageType,character)!=n)Text("After resistance: "+OriginCombat.damage(n,damageType,character))
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(enabled=!busy&&n!=null,onClick={setHealth(health.damage(OriginCombat.damage(n!!,damageType,character)))}){Text("Damage")};Button(enabled=!busy&&n!=null,onClick={setHealth(health.heal(n!!))}){Text("Heal")}}
    OutlinedButton(enabled=!busy&&n!=null,onClick={setHealth(health.copy(temp=n!!))}){Text("Set temporary HP")}
   }}
   SheetOverview(record,busy,onChange,onEdit,onSpellbook,onInventory)
