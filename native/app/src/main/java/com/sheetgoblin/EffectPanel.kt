@@ -7,6 +7,7 @@ import org.json.JSONArray
 
 internal object EffectRounds {
  fun next(inv:JSONObject){
+  inv.remove("nativeSavageSpent")
   val concentration=inv.optJSONObject("concentration")
   val expires=concentration!=null&&!concentration.isNull("rounds")&&concentration.optInt("rounds")<=1
   if(expires)inv.remove("concentration") else if(concentration!=null&&!concentration.isNull("rounds"))concentration.put("rounds",concentration.optInt("rounds")-1)
