@@ -49,7 +49,7 @@ internal object OriginTraits {
  uses(name,edition,option,level,con).forEach{u->
  val id="origin:"+u.name;val prev=all.firstOrNull{it.optString("id")==id}
  val spent=if(prev==null)0 else (prev.optInt("max")-prev.optInt("remaining")).coerceAtLeast(0)
- result.put(JSONObject().put("id",id).put("name",u.name).put("max",u.max).put("remaining",(u.max-spent).coerceIn(0,u.max)).put("recharge",u.recharge).put("description",u.detail).put("canUndo",false).put("dice",""))
+ result.put((prev?.let{JSONObject(it.toString())}?:JSONObject()).put("id",id).put("name",u.name).put("max",u.max).put("remaining",(u.max-spent).coerceIn(0,u.max)).put("recharge",u.recharge).put("description",u.detail).put("canUndo",false).put("dice",""))
  }
  inv.put("combatResources",result)
  c.put("nativeOriginResistances",JSONArray(listOfNotNull(resistance(name,option))))
@@ -58,6 +58,7 @@ internal object OriginTraits {
  c.put("nativeOriginLanguages",JSONArray((languages+(o.optJSONArray("extraLanguages")?.let{a->(0 until a.length()).map{a.getString(it)}}?:emptyList())).distinct()))
  c.put("nativeOriginTools",JSONArray(if(name=="Rock Gnome"&&edition=="2014")listOf("Tinker's tools")else listOf(o.optString("tool")).filter{it.isNotBlank()}))
  c.put("nativeOriginWeapons",JSONArray(when(name){"Hill Dwarf"->listOf("Battleaxe","Handaxe","Light hammer","Warhammer");"High Elf"->listOf("Longsword","Shortsword","Shortbow","Longbow");else->emptyList()}))
+ o.put("schemaVersion",2)
  OriginMagic.sync(c,inv,o)
  return row.copy(payload=root.toString())
  }
