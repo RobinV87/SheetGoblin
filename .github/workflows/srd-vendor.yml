@@ -1,0 +1,26 @@
+name: Vendor pinned SRD reference
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  vendor:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: python3 native/tools/ingest_srd.py --lock native/tools/srd-lock.json
+      - run: python3 native/tools/validate_reference.py
+      - name: Commit generated reference assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "data/srd-reference-${GITHUB_RUN_ID}"
+          git add native/app/src/main/assets/compendium/*/pages.json
+          git commit -m 'Vendor pinned official SRD reference text'
+          git push origin HEAD
+          gh pr create --base main --title 'Vendor pinned SRD reference datasets' --body 'Generated from locked official sources. Page coverage and hashes validated; structured mechanics remain incomplete.'
