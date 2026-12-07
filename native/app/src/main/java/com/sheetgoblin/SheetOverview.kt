@@ -51,6 +51,8 @@ internal object SheetOverviewRules {
  var mode by remember(record.id){mutableStateOf("Normal")}
  var skillsOpen by remember(record.id){mutableStateOf(false)}
  var featuresOpen by remember(record.id){mutableStateOf(false)}
+ var originReference by remember(record.id){mutableStateOf(false)}
+ val context=androidx.compose.ui.platform.LocalContext.current
  fun roll(label:String,terms:List<SheetTerm>){
   val a=Random.nextInt(1,21);val b=if(mode=="Normal")a else Random.nextInt(1,21)
   val kept=when(mode){"Advantage"->maxOf(a,b);"Disadvantage"->minOf(a,b);else->a}
@@ -111,6 +113,8 @@ internal object SheetOverviewRules {
  PortraitPanel(record,busy,onChange)
  LevelPanel(record,busy,onChange)
  OutlinedButton(onClick={featuresOpen=!featuresOpen}){Text(if(featuresOpen)"Hide features & traits" else "Features & traits")}
- if(featuresOpen){val features=SheetOverviewRules.features(p);if(features.isEmpty())Text("No recorded features");features.forEach{Text(it)}}
+ if(featuresOpen){
+ p.optJSONObject("nativeOrigin")?.let{o->OutlinedButton(onClick={originReference=!originReference}){Text(if(originReference)"Hide SRD origin reference" else "Read SRD origin reference")};if(originReference){val reference=remember(o.optString("edition")){runCatching{OriginReference.read(context,o.optString("edition"))}.getOrElse{"Reference unavailable"}};Text(reference)}}
+val features=SheetOverviewRules.features(p);if(features.isEmpty())Text("No recorded features");features.forEach{Text(it)}}
  detail?.let{(name,terms)->AlertDialog(onDismissRequest={detail=null},title={Text(name)},text={Column{terms.forEach{Text("${it.label}: ${CharacterMath.signed(it.value)}")};HorizontalDivider();Text("Total: ${SheetOverviewRules.total(terms)}");Text("Recorded fixed modifiers only; situational effects are not included.")}},confirmButton={TextButton(onClick={detail=null}){Text("Done")}})}
 }
