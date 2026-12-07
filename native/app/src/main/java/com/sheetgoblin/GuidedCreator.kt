@@ -53,6 +53,10 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  var step by remember { mutableIntStateOf(draft.optInt("step").coerceIn(0,5)) }
  var name by remember { mutableStateOf(draft.optString("name")) }
  var race by remember { mutableStateOf(draft.optString("race")) }
+ var customOrigin by remember { mutableStateOf(draft.optBoolean("customOrigin",draft.optString("race").isNotBlank() && OriginRules.find(draft.optString("edition","2014"),draft.optString("race"))==null)) }
+ var originOption by remember { mutableStateOf(draft.optString("originOption")) }
+ var originSize by remember { mutableStateOf(draft.optString("originSize","Medium")) }
+ var racialSkills by remember { mutableStateOf(draft.optJSONArray("racialSkills")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet()) }
  var clazz by remember { mutableStateOf(draft.optString("class")) }
  var edition by remember { mutableStateOf(draft.optString("edition","2014")) }
  var primaryLevel by remember { mutableIntStateOf(draft.optInt("primaryLevel",1).coerceIn(1,20)) }
@@ -71,7 +75,12 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  var picks by remember { mutableStateOf<Map<String,String>>(draft.optJSONObject("picks")?.let{o->o.keys().asSequence().map{it.toString()}.associateWith{key->o.optString(key)}}?:emptyMap()) }
  val slots=AdvancementRules.slots(classes,edition)
  val activePicks=picks.filterKeys{it in slots}
- val finalScores=AdvancementRules.finalScores(scores,origin,activePicks)
+ val rule=if(customOrigin)null else OriginRules.find(edition,race)
+ val effectiveOrigin=OriginRules.bonuses(rule,edition,origin)
+ val skillCount=when { rule?.name=="Half-Elf"&&edition=="2014"->2;edition=="2024"&&rule?.name in listOf("Elf","Human")->1;else->0 }
+ val racialPool=if(edition=="2024"&&rule?.name=="Elf")listOf("Insight","Perception","Survival") else AdvancementRules.skills
+ val validRacialSkills=racialSkills.size==skillCount&&racialPool.containsAll(racialSkills)&&racialSkills.none{it in trained||it in backgroundSkills}&&rule?.skills.orEmpty().none{it in trained||it in backgroundSkills}
+ val finalScores=AdvancementRules.finalScores(scores,effectiveOrigin,activePicks)
  var weapon by remember { mutableStateOf(draft.optString("weapon")) }
  var shield by remember { mutableStateOf(draft.optBoolean("shield")) }
  var spellSearch by remember { mutableStateOf("") }
@@ -92,15 +101,16 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
   val data = JSONObject().put("step",step).put("name",name).put("race",race).put("class",clazz)
    .put("background",background).put("mode",mode).put("scores",JSONArray(scores))
    .put("edition",edition).put("primaryLevel",primaryLevel).put("subclass",subclass).put("extra",extra).put("extraLevel",extraLevel).put("extraSubclass",extraSubclass)
+  data.put("customOrigin",customOrigin).put("originOption",originOption).put("originSize",originSize).put("racialSkills",JSONArray(racialSkills.toList()))
   data.put("origin",JSONArray(origin)).put("trained",JSONArray(trained.toList())).put("backgroundSkills",JSONArray(backgroundSkills.toList())).put("picks",JSONObject(picks))
   data.put("shield",shield).put("weapon",weapon).put("armor",armor).put("gold",gold).put("gear",gear).put("spellText",spellText)
   prefs.edit().putString("draft",data.toString()).apply()
  }
  fun swap(index: Int) { scores=scores.toMutableList().apply { val old=this[index];this[index]=this[index+1];this[index+1]=old };persist() }
  val validIdentity=name.trim().length in 1..120
- val validProfile=race.isNotBlank()&&clazz in ClassRules.rules&&background.isNotBlank()&&classes.sumOf{it.level}<=20&&classes.map{it.name}.distinct().size==classes.size
+ val validProfile=(customOrigin||rule!=null)&&(rule==null||rule.options.isEmpty()||originOption in rule.options)&&race.isNotBlank()&&clazz in ClassRules.rules&&background.isNotBlank()&&classes.sumOf{it.level}<=20&&classes.map{it.name}.distinct().size==classes.size
  val validClasses=ClassRules.valid(classes,finalScores)
- val validChoices=AdvancementRules.valid(scores,origin,activePicks,classes,edition,trained,backgroundSkills)
+ val validChoices=OriginRules.validBonus(rule,edition,effectiveOrigin)&&validRacialSkills&&AdvancementRules.valid(scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule)
  val validStats=CreatorRules.validScores(mode,scores)
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -113,8 +123,19 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
   when(step) {
    0 -> { OutlinedTextField(name,{name=it;persist()},label={Text("Character name")},singleLine=true,modifier=Modifier.fillMaxWidth()) }
    1 -> {
-    OutlinedTextField(race,{race=it;persist()},label={Text("Ancestry / race")},modifier=Modifier.fillMaxWidth())
-    Row { listOf("2014","2024").forEach { e -> FilterChip(selected=edition==e,onClick={edition=e;persist()},label={Text(e)}) } }
+    Row { listOf("2014","2024").forEach { e -> FilterChip(selected=edition==e,onClick={if(edition!=e){edition=e;race="";originOption="";racialSkills=emptySet();origin=List(6){0};persist()}},label={Text(e)}) } }
+    FilterChip(selected=customOrigin,onClick={customOrigin=!customOrigin;race="";originOption="";racialSkills=emptySet();origin=List(6){0};persist()},label={Text("Custom origin")})
+    if(customOrigin) OutlinedTextField(race,{race=it;persist()},label={Text("Custom origin")})
+    else {
+     OriginRules.list(edition).forEach{r->FilterChip(selected=race==r.name,onClick={race=r.name;originOption="";originSize=if(r.size=="Choice")"Medium" else r.size;racialSkills=emptySet();origin=r.bonuses;persist()},label={Text(r.name)})}
+     rule?.let{r->
+      Text("SRD page "+r.page+" · Speed "+r.speed+" ft")
+      r.traits.split("|").forEach{Text(it)}
+      r.options.forEach{o->FilterChip(selected=originOption==o,onClick={originOption=o;persist()},label={Text(o)})}
+      if(r.size=="Choice")listOf("Small","Medium").forEach{z->FilterChip(selected=originSize==z,onClick={originSize=z;persist()},label={Text(z)})}
+      Text("Special trait choices and effects not listed here require manual resolution.")
+     }
+    }
     Text("Starting class")
     ClassPicker(clazz){clazz=it;subclass="";persist()}
     Row { TextButton(enabled=primaryLevel>1,onClick={primaryLevel--;persist()}){Text("-")};Text("Level $primaryLevel");TextButton(enabled=primaryLevel<20,onClick={primaryLevel++;persist()}){Text("+")} }
@@ -126,7 +147,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
      if(extraLevel>=ClassRules.subclassLevel(extra,edition)) OutlinedTextField(extraSubclass,{extraSubclass=it;persist()},label={Text("Second subclass (custom)")})
     }
     OutlinedTextField(background,{background=it;persist()},label={Text("Background")},modifier=Modifier.fillMaxWidth())
-    Text("Ancestry, background and subclass names are custom. Total level must not exceed 20.")
+    Text("Background and subclass names are custom. Total level must not exceed 20.")
    }
    2 -> {
     listOf("Standard","Point buy","Rolled").forEach { option ->
@@ -146,17 +167,18 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    }
    3 -> {
     Text(if(edition=="2024")"Background ability bonuses" else "Custom ancestry ability bonuses")
-    Text("Allocated: ${origin.sum()} / 3")
+    Text("Allocated: ${effectiveOrigin.sum()}")
     CharacterMath.abilities.forEachIndexed{i,key->
-     Row { Text("$key +${origin[i]}",modifier=Modifier.weight(1f))
-      TextButton(enabled=origin[i]>0,onClick={origin=origin.toMutableList().apply{this[i]--};persist()}){Text("-")}
-      TextButton(enabled=origin[i]<2&&origin.sum()<3,onClick={origin=origin.toMutableList().apply{this[i]++};persist()}){Text("+")}
+     Row { Text("$key +${effectiveOrigin[i]}",modifier=Modifier.weight(1f))
+      TextButton(enabled=(rule==null||edition=="2024"||(rule.name=="Half-Elf"&&i<5))&&origin[i]>0,onClick={origin=origin.toMutableList().apply{this[i]--};persist()}){Text("-")}
+      TextButton(enabled=if(rule?.name=="Half-Elf"&&edition=="2014")i<5&&origin[i]<1&&origin.sum()<4 else (rule==null||edition=="2024")&&origin[i]<2&&origin.sum()<3,onClick={origin=origin.toMutableList().apply{this[i]++};persist()}){Text("+")}
      }
     }
+    if(skillCount>0){Text("Origin skills (choose $skillCount)");racialPool.forEach{k->FilterChip(selected=k in racialSkills,onClick={racialSkills=if(k in racialSkills)racialSkills-k else racialSkills+k;persist()},enabled=k in racialSkills||(racialSkills.size<skillCount&&k !in trained&&k !in backgroundSkills),label={Text(k)})}}
     Text("Background skills (choose 2)")
-    AdvancementRules.skills.forEach{skill->FilterChip(selected=skill in backgroundSkills,onClick={backgroundSkills=if(skill in backgroundSkills)backgroundSkills-skill else backgroundSkills+skill;trained=trained-skill;persist()},enabled=skill in backgroundSkills||backgroundSkills.size<2,label={Text(skill)})}
+    AdvancementRules.skills.forEach{skill->FilterChip(selected=skill in backgroundSkills,onClick={backgroundSkills=if(skill in backgroundSkills)backgroundSkills-skill else backgroundSkills+skill;trained=trained-skill;persist()},enabled=skill in backgroundSkills||(backgroundSkills.size<2&&skill !in racialSkills&&skill !in rule?.skills.orEmpty()),label={Text(skill)})}
     Text("Starting class skills (choose ${AdvancementRules.skillCount(clazz)})")
-    (AdvancementRules.eligible(clazz,edition)+trained).distinct().forEach{skill->FilterChip(selected=skill in trained,onClick={trained=if(skill in trained)trained-skill else trained+skill;persist()},enabled=skill in trained||(skill !in backgroundSkills&&trained.size<AdvancementRules.skillCount(clazz)),label={Text(skill)})}
+    (AdvancementRules.eligible(clazz,edition)+trained).distinct().forEach{skill->FilterChip(selected=skill in trained,onClick={trained=if(skill in trained)trained-skill else trained+skill;persist()},enabled=skill in trained||(skill !in backgroundSkills&&skill !in racialSkills&&skill !in rule?.skills.orEmpty()&&trained.size<AdvancementRules.skillCount(clazz)),label={Text(skill)})}
     slots.forEach{slot->
      Text(slot,style=MaterialTheme.typography.titleMedium)
      val pick=activePicks[slot].orEmpty()
@@ -207,7 +229,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    5 -> {
     Text(name,style=MaterialTheme.typography.titleLarge)
     Text("$race · $clazz · $background · Level ${classes.sumOf{it.level}}")
-    if(validClasses){Text("Maximum HP: ${ClassRules.hp(classes,finalScores[2])}");Text("Saving throws: "+ClassRules.saves(classes,edition).joinToString())}else Text("Multiclass requirements not met. Return to ability scores or origins.",color=MaterialTheme.colorScheme.error)
+    if(validClasses){Text("Maximum HP: ${ClassRules.hp(classes,finalScores[2])+(rule?.hpPerLevel?:0)*classes.sumOf{it.level}}");Text("Saving throws: "+ClassRules.saves(classes,edition).joinToString())}else Text("Multiclass requirements not met. Return to ability scores or origins.",color=MaterialTheme.colorScheme.error)
     CharacterMath.abilities.forEachIndexed { i,key -> Text("$key: ${finalScores[i]}") }
     AdvancementRules.milestones(classes,edition).forEach{Text(it)}
     Text("Equipment: $weapon $armor · $gold GP")
@@ -220,13 +242,13 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    OutlinedButton(enabled=step>0&&!busy,onClick={step--;persist()}) { Text("Previous") }
    Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;3->validChoices;4->validLoadout;else->validIdentity&&validProfile&&validStats&&validClasses&&validChoices&&validLoadout},onClick={
     if(step<5){step++;persist()} else {
-     try { onCreate(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,origin,activePicks,classes,edition,trained,backgroundSkills),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!,shield)) { prefs.edit().remove("draft").apply() } }
+     try { onCreate(OriginRules.apply(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!,shield),rule,edition,originOption,if(rule?.size=="Choice")originSize else rule?.size?:"Medium",racialSkills)) { prefs.edit().remove("draft").apply() } }
      catch(e:Exception){error=e.message?:"Invalid character"}
     }
    }) { Text(if(step==5)"Create character" else "Next") }
   }
  }
- if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();weapon="";armor="";shield=false;gold="0";gear="";spellText="";persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+ if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";customOrigin=false;originOption="";originSize="Medium";racialSkills=emptySet();clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();weapon="";armor="";shield=false;gold="0";gear="";spellText="";persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
 }
 
 @Composable private fun ClassPicker(value:String,allowNone:Boolean=false,onPick:(String)->Unit){
