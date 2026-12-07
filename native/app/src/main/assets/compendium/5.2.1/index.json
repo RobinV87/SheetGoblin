@@ -1,0 +1,269 @@
+{
+  "schema": 1,
+  "edition": "5.2.1",
+  "license": "CC-BY-4.0",
+  "complete": false,
+  "attribution": "This work includes material from the System Reference Document 5.2.1 (SRD 5.2.1) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+  "source": "https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf",
+  "entries": [
+    {
+      "id": "5.2.1:class:barbarian",
+      "name": "Barbarian",
+      "kind": "class",
+      "page": 28,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:path-of-the-berserker",
+      "name": "Path of the Berserker",
+      "kind": "subclass",
+      "page": 30,
+      "parent": "5.2.1:class:barbarian"
+    },
+    {
+      "id": "5.2.1:class:bard",
+      "name": "Bard",
+      "kind": "class",
+      "page": 31,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:college-of-lore",
+      "name": "College of Lore",
+      "kind": "subclass",
+      "page": 35,
+      "parent": "5.2.1:class:bard"
+    },
+    {
+      "id": "5.2.1:class:cleric",
+      "name": "Cleric",
+      "kind": "class",
+      "page": 36,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:life-domain",
+      "name": "Life Domain",
+      "kind": "subclass",
+      "page": 40,
+      "parent": "5.2.1:class:cleric"
+    },
+    {
+      "id": "5.2.1:class:druid",
+      "name": "Druid",
+      "kind": "class",
+      "page": 41,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:circle-of-the-land",
+      "name": "Circle of the Land",
+      "kind": "subclass",
+      "page": 46,
+      "parent": "5.2.1:class:druid"
+    },
+    {
+      "id": "5.2.1:class:fighter",
+      "name": "Fighter",
+      "kind": "class",
+      "page": 47,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:champion",
+      "name": "Champion",
+      "kind": "subclass",
+      "page": 49,
+      "parent": "5.2.1:class:fighter"
+    },
+    {
+      "id": "5.2.1:class:monk",
+      "name": "Monk",
+      "kind": "class",
+      "page": 49,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:warrior-of-the-open-hand",
+      "name": "Warrior of the Open Hand",
+      "kind": "subclass",
+      "page": 52,
+      "parent": "5.2.1:class:monk"
+    },
+    {
+      "id": "5.2.1:class:paladin",
+      "name": "Paladin",
+      "kind": "class",
+      "page": 53,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:oath-of-devotion",
+      "name": "Oath of Devotion",
+      "kind": "subclass",
+      "page": 56,
+      "parent": "5.2.1:class:paladin"
+    },
+    {
+      "id": "5.2.1:class:ranger",
+      "name": "Ranger",
+      "kind": "class",
+      "page": 57,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:hunter",
+      "name": "Hunter",
+      "kind": "subclass",
+      "page": 61,
+      "parent": "5.2.1:class:ranger"
+    },
+    {
+      "id": "5.2.1:class:rogue",
+      "name": "Rogue",
+      "kind": "class",
+      "page": 61,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:thief",
+      "name": "Thief",
+      "kind": "subclass",
+      "page": 64,
+      "parent": "5.2.1:class:rogue"
+    },
+    {
+      "id": "5.2.1:class:sorcerer",
+      "name": "Sorcerer",
+      "kind": "class",
+      "page": 64,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:draconic-sorcery",
+      "name": "Draconic Sorcery",
+      "kind": "subclass",
+      "page": 69,
+      "parent": "5.2.1:class:sorcerer"
+    },
+    {
+      "id": "5.2.1:class:warlock",
+      "name": "Warlock",
+      "kind": "class",
+      "page": 70,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:fiend-patron",
+      "name": "Fiend Patron",
+      "kind": "subclass",
+      "page": 76,
+      "parent": "5.2.1:class:warlock"
+    },
+    {
+      "id": "5.2.1:class:wizard",
+      "name": "Wizard",
+      "kind": "class",
+      "page": 77,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:subclass:evoker",
+      "name": "Evoker",
+      "kind": "subclass",
+      "page": 82,
+      "parent": "5.2.1:class:wizard"
+    },
+    {
+      "id": "5.2.1:background:acolyte",
+      "name": "Acolyte",
+      "kind": "background",
+      "page": 83,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:background:criminal",
+      "name": "Criminal",
+      "kind": "background",
+      "page": 83,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:background:sage",
+      "name": "Sage",
+      "kind": "background",
+      "page": 83,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:background:soldier",
+      "name": "Soldier",
+      "kind": "background",
+      "page": 83,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:dragonborn",
+      "name": "Dragonborn",
+      "kind": "species",
+      "page": 84,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:dwarf",
+      "name": "Dwarf",
+      "kind": "species",
+      "page": 84,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:elf",
+      "name": "Elf",
+      "kind": "species",
+      "page": 84,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:gnome",
+      "name": "Gnome",
+      "kind": "species",
+      "page": 85,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:goliath",
+      "name": "Goliath",
+      "kind": "species",
+      "page": 85,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:halfling",
+      "name": "Halfling",
+      "kind": "species",
+      "page": 86,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:human",
+      "name": "Human",
+      "kind": "species",
+      "page": 86,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:orc",
+      "name": "Orc",
+      "kind": "species",
+      "page": 86,
+      "parent": null
+    },
+    {
+      "id": "5.2.1:species:tiefling",
+      "name": "Tiefling",
+      "kind": "species",
+      "page": 86,
+      "parent": null
+    }
+  ]
+}
