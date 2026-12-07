@@ -54,10 +54,10 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  val skills=profile.optJSONArray("skillProficiencies")?:JSONArray()
  fun contains(a:JSONArray,s:String)=(0 until a.length()).any{a.optString(it).equals(s,true)}
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Combat",style=MaterialTheme.typography.headlineMedium);OutlinedButton(onClick=onEdit,enabled=!busy){Text("Edit sheet")}}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Character sheet",style=MaterialTheme.typography.headlineMedium);OutlinedButton(onClick=onEdit,enabled=!busy){Text("Edit sheet")}}
   Text("Level $level · ${profile.optString("class")} · PB +$pb")
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){StatTile("Armor class",LoadoutRules.effectiveAc(inv,mod("DEX"),inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?:profile.optInt("ac",10)).toString(),Modifier.weight(1f));StatTile("Initiative",CharacterMath.signed(mod("DEX")),Modifier.weight(1f));StatTile("Speed",profile.optString("speed","30")+" ft",Modifier.weight(1f))}
-  CharacterMath.abilities.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){group.forEach{k->StatTile(k,"${stats?.optInt(k,10)?:10} (${CharacterMath.signed(mod(k))})",Modifier.weight(1f))}}}
+
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(enabled=!busy,onClick={rest="short"}){Text("Short rest")};OutlinedButton(enabled=!busy,onClick={rest="long"}){Text("Long rest")}}
   Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
    Text("Hit points",style=MaterialTheme.typography.titleMedium)
@@ -68,12 +68,17 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(enabled=!busy&&n!=null,onClick={setHealth(health.damage(n!!))}){Text("Damage")};Button(enabled=!busy&&n!=null,onClick={setHealth(health.heal(n!!))}){Text("Heal")}}
    OutlinedButton(enabled=!busy&&n!=null,onClick={setHealth(health.copy(temp=n!!))}){Text("Set temporary HP")}
   }}
+  SheetOverview(record,busy,onChange,onEdit,onSpellbook,onInventory)
+  var showCombatSettings by remember(record.id){mutableStateOf(false)}
+  OutlinedButton(onClick={showCombatSettings=!showCombatSettings}){Text(if(showCombatSettings)"Hide combat settings" else "Combat settings")}
+  if(showCombatSettings){
   Text("Effective AC: ${LoadoutRules.effectiveAc(inv,mod("DEX"),ac.toIntOrNull()?:10)} (equipped armor and bonuses)")
   SectionTitle("Combat stats")
   OutlinedTextField(ac,{ac=it},label={Text("Base armor class")})
   OutlinedTextField(speed,{speed=it},label={Text("Speed (ft)")})
   OutlinedButton(enabled=!busy&&ac.toIntOrNull()?.let{it in 0..99}==true&&speed.toIntOrNull()?.let{it in 0..999}==true,onClick={change{c,i->val p=c.optJSONObject("sheet")?:c;p.put("speed",speed.toInt());val armor=i.optJSONObject("armorClass")?:JSONObject();armor.put("value",ac.toInt());i.put("armorClass",armor);i.put("nativeAutoAc",false)}}){Text("Save combat stats")}
   Text("Initiative ${CharacterMath.signed(mod("DEX"))}")
+  }
   SectionTitle("Death saves")
   for(k in listOf("successes","failures")){
    Row{Text("$k: ${death.optInt(k)} / 3",Modifier.weight(1f));TextButton(enabled=!busy,onClick={change{_,i->val d=i.optJSONObject("deathSaves")?:JSONObject();d.put(k,(d.optInt(k)+1).coerceAtMost(3));i.put("deathSaves",d)}}){Text("+")}}
@@ -83,16 +88,8 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   for(j in 0 until conditions.length()){Row{Text(conditions.optString(j),Modifier.weight(1f));TextButton(enabled=!busy,onClick={change{_,i->i.optJSONArray("conditions")?.remove(j)}}){Text("Remove")}}}
   OutlinedTextField(condition,{condition=it},label={Text("Condition")})
   Button(enabled=!busy&&condition.isNotBlank()&&condition.length<=80,onClick={change{_,i->val a=i.optJSONArray("conditions")?:JSONArray();a.put(condition.trim());i.put("conditions",a)};condition=""}){Text("Add condition")}
-  SectionTitle("Roll checks")
-  Row{listOf("Normal","Advantage","Disadvantage").forEach{m->TextButton(onClick={mode=m}){Text(if(mode==m)"[$m]" else m)}}}
-  if(roll.isNotEmpty())Text(roll,style=MaterialTheme.typography.titleMedium)
   OutlinedButton(enabled=!busy,onClick={check("Initiative",mod("DEX"))}){Text("Roll initiative")}
-  CharacterMath.abilities.forEach{k->Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(enabled=!busy,onClick={check("$k check",mod(k))}){Text("$k check")};OutlinedButton(enabled=!busy,onClick={check("$k save",mod(k)+if(contains(saves,k))pb else 0)}){Text("$k save")}}}
-  val skillMap=mapOf("Acrobatics" to "DEX","Animal Handling" to "WIS","Arcana" to "INT","Athletics" to "STR","Deception" to "CHA","History" to "INT","Insight" to "WIS","Intimidation" to "CHA","Investigation" to "INT","Medicine" to "WIS","Nature" to "INT","Perception" to "WIS","Performance" to "CHA","Persuasion" to "CHA","Religion" to "INT","Sleight of Hand" to "DEX","Stealth" to "DEX","Survival" to "WIS")
-  var showSkills by remember { mutableStateOf(false) }
-  OutlinedButton(onClick={showSkills=!showSkills}){Text(if(showSkills)"Hide skills" else "Show all skills")}
-  if(showSkills)skillMap.forEach{(s,k)->OutlinedButton(enabled=!busy,onClick={check(s,mod(k)+if(contains(skills,s))pb else 0)}){Text(s)}}
-
+  if(roll.isNotEmpty())Text(roll)
   if(rest.isNotEmpty())AlertDialog(onDismissRequest={rest=""},title={Text("Confirm $rest rest")},text={Text(if(rest=="long")"Restore HP and eligible resources. Clear temporary HP." else "Recharge short-rest resources. Apply hit-die healing manually.")},confirmButton={TextButton(onClick={
    val long=rest=="long";change{_,i->
     if(long){val h=i.optJSONObject("hp")?:JSONObject();h.put("current",max).put("max",max).put("temp",0);i.put("hp",h);val d=i.optJSONObject("deathSaves")?:JSONObject();d.put("successes",0).put("failures",0);i.put("deathSaves",d)}
