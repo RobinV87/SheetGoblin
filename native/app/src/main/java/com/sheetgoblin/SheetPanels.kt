@@ -59,7 +59,7 @@ internal object LevelRules {
   val milestones=JSONArray(AdvancementRules.milestones(choices,edition));c.put("nativeClassMilestones",milestones);p.put("nativeClassMilestones",milestones)
   val progression=c.optJSONObject("progression")?:JSONObject();progression.put("classes",JSONArray(classes.toString()));c.put("progression",progression);p.put("progression",progression)
   val delta=CharacterMath.modifier(SheetOverviewRules.score(p,"CON"))-oldCon
-  val hpGain=(gain+delta).coerceAtLeast(1)+delta*level
+  val hpGain=(gain+delta).coerceAtLeast(1)+delta*level+(p.optJSONObject("nativeOrigin")?.optInt("hpPerLevel")?:0)
   c.put("level",level+1);p.put("level",level+1)
   val hp=inv.optJSONObject("hp")?:JSONObject();val max=hp.optInt("max",p.optInt("hp",0));val current=hp.optInt("current",max)
   val newMax=(max+hpGain).coerceAtLeast(level+1)
