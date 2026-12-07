@@ -37,6 +37,8 @@ internal object SheetOverviewRules {
   inv.put("rollLog",next);return row.copy(payload=root.toString())
  }
 }
+private data class WeaponDamagePrompt(val name:String,val dice:String,val modifier:Int)
+
 @Composable internal fun SheetOverview(record:CharacterRecord,busy:Boolean,onChange:(CharacterRecord)->Unit,onEdit:()->Unit,onMagic:()->Unit,onGear:()->Unit){
  val root=remember(record.payload){JSONObject(record.payload)}
  val c=root.getJSONObject("character");val p=JSONObject(c.toString())
@@ -45,6 +47,7 @@ internal object SheetOverviewRules {
  val level=p.optInt("level",1).coerceIn(1,20)
  val pb=CharacterMath.proficiency(level)
  var detail by remember(record.id){mutableStateOf<Pair<String,List<SheetTerm>>?>(null)}
+ var pendingCritical by remember(record.id){mutableStateOf<WeaponDamagePrompt?>(null)}
  var pendingCast by remember(record.id){mutableStateOf<Pair<Int,Int>?>(null)}
  var quickMagic by remember(record.id){mutableStateOf(false)}
  var result by remember(record.id){mutableStateOf("")}
@@ -98,7 +101,40 @@ internal object SheetOverviewRules {
  val weapons=SheetOverviewRules.objects(inv.optJSONArray("items")).filter{it.optBoolean("equipped")&&it.optString("category")=="weapon"&&it.optString("locationId").isEmpty()}
  if(weapons.isEmpty())Text("No equipped weapons")
  if(p.optJSONObject("nativeOrigin")?.optString("feat")=="Savage Attacker"){Text(if(inv.optBoolean("nativeSavageSpent"))"Savage Attacker spent this turn" else "Savage Attacker available");TextButton(enabled=!busy,onClick={val copy=JSONObject(record.payload);copy.getJSONObject("inventory").remove("nativeSavageSpent");onChange(record.copy(payload=copy.toString()))}){Text("Start next turn")}}
- weapons.forEach{w->val name=w.optString("name");val k=w.optString("nativeAttackAbility","STR");val terms=SheetOverviewRules.terms(p,k,(w.optBoolean("nativeAttackProficient")||OriginBenefits.weaponProficient(p,name)))+SheetActions.effectTerms(inv,"attack");Row{TextButton(enabled=!busy,onClick={roll("$name attack",terms)},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")};TextButton(onClick={detail=name to terms}){Text("Details")}};TextButton(enabled=!busy&&w.optString("nativeDamageDice").matches(Regex("[1-9][0-9]?d(4|6|8|10|12|20|100)")),onClick={val damage=(SheetActions.dice(w.optString("nativeDamageDice"))+CharacterMath.modifier(SheetOverviewRules.score(p,k))).coerceAtLeast(0);result="$name damage: $damage";onChange(SheetOverviewRules.log(record,result))}){Text("Roll damage · ${w.optString("nativeDamageDice","Not configured")}")};if(p.optJSONObject("nativeOrigin")?.optString("feat")=="Savage Attacker"&&w.optString("nativeDamageDice").matches(Regex("[1-9][0-9]?d(4|6|8|10|12|20|100)")))TextButton(enabled=!busy&&!inv.optBoolean("nativeSavageSpent"),onClick={val copy=JSONObject(record.payload);copy.getJSONObject("inventory").put("nativeSavageSpent",true);val damage=OriginActions.weaponDamage(w.optString("nativeDamageDice"),CharacterMath.modifier(SheetOverviewRules.score(p,k)),true){Random.nextInt(1,it+1)};result="$name Savage Attacker damage: $damage";onChange(SheetOverviewRules.log(record.copy(payload=copy.toString()),result))}){Text("Savage Attacker (on hit)")}}
+ fun rollWeapon(weapon:WeaponDamagePrompt,critical:Boolean,meleeWeaponAttack:Boolean=false){
+  val damage=WeaponDamage.roll(weapon.dice,weapon.modifier,c,critical,meleeWeaponAttack){Random.nextInt(1,it+1)}
+  val label=if(critical)"critical damage" else "damage"
+  val detail=if(critical)" (${damage.diceCount}d${damage.sides} ${CharacterMath.signed(weapon.modifier)}"+(if(damage.savageAttacks)"; includes Savage Attacks" else "")+")" else ""
+  result="${weapon.name} $label: ${damage.total}$detail"
+  onChange(SheetOverviewRules.log(record,result))
+ }
+ weapons.forEach{w->
+  val name=w.optString("name")
+  val k=w.optString("nativeAttackAbility","STR")
+  val terms=SheetOverviewRules.terms(p,k,(w.optBoolean("nativeAttackProficient")||OriginBenefits.weaponProficient(p,name)))+SheetActions.effectTerms(inv,"attack")
+  val weapon=WeaponDamagePrompt(name,w.optString("nativeDamageDice"),CharacterMath.modifier(SheetOverviewRules.score(p,k)))
+  val hasDice=WeaponDamage.canRoll(weapon.dice)
+  Row{
+   TextButton(enabled=!busy,onClick={roll("$name attack",terms)},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")}
+   TextButton(onClick={detail=name to terms}){Text("Details")}
+  }
+  Row{
+   TextButton(enabled=!busy&&hasDice,onClick={rollWeapon(weapon,false)}){Text("Roll damage · ${weapon.dice.ifBlank{"Not configured"}}")}
+   if(hasDice)TextButton(enabled=!busy,onClick={if(WeaponDamage.hasSavageAttacks(c))pendingCritical=weapon else rollWeapon(weapon,true)}){Text("Roll critical")}
+  }
+  if(p.optJSONObject("nativeOrigin")?.optString("feat")=="Savage Attacker"&&hasDice)
+   TextButton(enabled=!busy&&!inv.optBoolean("nativeSavageSpent"),onClick={
+    val copy=JSONObject(record.payload);copy.getJSONObject("inventory").put("nativeSavageSpent",true)
+    val damage=OriginActions.weaponDamage(weapon.dice,weapon.modifier,true){Random.nextInt(1,it+1)}
+    result="$name Savage Attacker damage: $damage";onChange(SheetOverviewRules.log(record.copy(payload=copy.toString()),result))
+   }){Text("Savage Attacker (on hit)")}
+ }
+ pendingCritical?.let{weapon->
+  AlertDialog(onDismissRequest={pendingCritical=null},title={Text("${weapon.name} critical damage")},
+   text={Text("Savage Attacks adds one weapon die to a melee weapon critical hit. A thrown weapon makes a ranged attack.")},
+   confirmButton={TextButton(enabled=!busy,onClick={pendingCritical=null;rollWeapon(weapon,true,true)}){Text("Melee critical")}},
+   dismissButton={TextButton(enabled=!busy,onClick={pendingCritical=null;rollWeapon(weapon,true)}){Text("Standard critical")}})
+ }
  SectionTitle("Spellcasting")
  val pools=SheetOverviewRules.objects(inv.optJSONArray("spellSlots"))
  if(pools.isEmpty())Text("No spell slots")
