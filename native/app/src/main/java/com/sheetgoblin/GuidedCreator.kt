@@ -73,6 +73,8 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  val activePicks=picks.filterKeys{it in slots}
  val finalScores=AdvancementRules.finalScores(scores,origin,activePicks)
  var weapon by remember { mutableStateOf(draft.optString("weapon")) }
+ var shield by remember { mutableStateOf(draft.optBoolean("shield")) }
+ var spellSearch by remember { mutableStateOf("") }
  var armor by remember { mutableStateOf(draft.optString("armor")) }
  var gold by remember { mutableStateOf(draft.optString("gold","0")) }
  var gear by remember { mutableStateOf(draft.optString("gear")) }
@@ -83,7 +85,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
   val level=parts[1].toInt();require(level in 0..StartingRules.maxSpell(c,edition)&&StartingRules.casting(c,edition).isNotEmpty()&&parts[2].isNotBlank())
   JSONObject().put("nativeSourceClass",c.name).put("level",level).put("name",parts[2]).put("prepared",true)
  }}.getOrNull()
- val validLoadout=gold.toIntOrNull()?.let{it in 0..999999}==true&&spellEntries!=null&&spellEntries.map{it.optString("name").lowercase()}.distinct().size==spellEntries.size
+ val validLoadout=gold.toIntOrNull()?.let{it in 0..999999}==true&&spellEntries!=null&&spellEntries.map{it.optString("nativeSourceClass")+":"+it.optString("name").lowercase()}.distinct().size==spellEntries.size&&classes.all{c->val a=StartingRules.casting(c,edition);val entries=spellEntries.filter{it.optString("nativeSourceClass")==c.name};val score=finalScores.getOrElse(CharacterMath.abilities.indexOf(a)){10};entries.count{it.optInt("level")==0}<=LoadoutRules.cantripLimit(c,edition)&&entries.count{it.optInt("level")>0}<=LoadoutRules.spellLimit(c,edition,score)}
  var confirmReset by remember { mutableStateOf(false) }
  var error by remember { mutableStateOf("") }
  fun persist() {
@@ -91,7 +93,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    .put("background",background).put("mode",mode).put("scores",JSONArray(scores))
    .put("edition",edition).put("primaryLevel",primaryLevel).put("subclass",subclass).put("extra",extra).put("extraLevel",extraLevel).put("extraSubclass",extraSubclass)
   data.put("origin",JSONArray(origin)).put("trained",JSONArray(trained.toList())).put("backgroundSkills",JSONArray(backgroundSkills.toList())).put("picks",JSONObject(picks))
-  data.put("weapon",weapon).put("armor",armor).put("gold",gold).put("gear",gear).put("spellText",spellText)
+  data.put("shield",shield).put("weapon",weapon).put("armor",armor).put("gold",gold).put("gear",gear).put("spellText",spellText)
   prefs.edit().putString("draft",data.toString()).apply()
  }
  fun swap(index: Int) { scores=scores.toMutableList().apply { val old=this[index];this[index]=this[index+1];this[index+1]=old };persist() }
@@ -171,11 +173,15 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
     if(!validChoices)Text("Complete skill and advancement choices; final abilities cannot exceed 20.",color=MaterialTheme.colorScheme.error)
    }
    4 -> {
-    Text("Starting equipment · custom loadout")
+    Text("Starting equipment · suggested templates")
+    LoadoutRules.bundles(clazz).forEachIndexed{i,b->OutlinedButton(onClick={weapon=b.weapon;armor=b.armor;shield=b.shield;gear=b.gear;persist()}){Text("Template ${i+1}: ${b.weapon} / ${b.armor.ifBlank{"No armor"}}")}}
+    OutlinedButton(onClick={val b=LoadoutRules.background(background);gear=(gear.lines()+b.first.lines()).filter{it.isNotBlank()}.distinct().joinToString("\n");gold=b.second.toString();persist()}){Text("Apply background gear suggestion (2014-style)")}
+    FilterChip(selected=shield,onClick={shield=!shield;persist()},label={Text("Shield")})
+    Text("Estimated AC: ${LoadoutRules.armorBase(armor,CharacterMath.modifier(finalScores[1]))+if(shield||armor=="Shield")2 else 0}")
     OutlinedButton(onClick={weapon=StartingRules.suggestedWeapon(clazz);persist()}){Text("Suggest class weapon")}
     (listOf("")+StartingRules.weapons).forEach{w->FilterChip(selected=weapon==w,onClick={weapon=w;persist()},label={Text(w.ifBlank{"No weapon"})})}
     Text("Armor or shield")
-    listOf("","Leather armor","Chain mail","Shield").forEach{a->FilterChip(selected=armor==a,onClick={armor=a;persist()},label={Text(a.ifBlank{"None"})})}
+    listOf("","Leather armor","Scale mail","Chain mail").forEach{a->FilterChip(selected=armor==a,onClick={armor=a;persist()},label={Text(a.ifBlank{"None"})})}
     OutlinedTextField(gold,{gold=it;persist()},label={Text("Starting gold (GP)")})
     OutlinedTextField(gear,{gear=it;persist()},label={Text("Additional gear, one item per line")},modifier=Modifier.fillMaxWidth())
     Text("Custom gear weights and equipment proficiency must be checked after creation.")
@@ -185,8 +191,17 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
      Text("${c.name}: $a · attack ${CharacterMath.signed(StartingRules.attack(score,classes.sumOf{it.level}))} · DC ${StartingRules.dc(score,classes.sumOf{it.level})} · max spell level ${StartingRules.maxSpell(c,edition)}")
     }
     StartingRules.pools(classes,edition).forEach{p->Text("Level ${p.level} × ${p.max}"+if(p.pact)" · Pact Magic" else "")}
+    OutlinedTextField(spellSearch,{spellSearch=it},label={Text("Search starter spell index")})
+    classes.filter{StartingRules.casting(it,edition).isNotEmpty()}.forEach{c->
+     val a=StartingRules.casting(c,edition);val score=finalScores[CharacterMath.abilities.indexOf(a)]
+     Text("${c.name}: up to ${LoadoutRules.cantripLimit(c,edition)} cantrips / ${LoadoutRules.spellLimit(c,edition,score)} spells")
+     LoadoutRules.catalog.filter{c.name in it.classes.split(" ")&&it.level<=StartingRules.maxSpell(c,edition)&&it.name.contains(spellSearch,true)}.forEach{spell->
+      val line="${c.name} | ${spell.level} | ${spell.name}"
+      FilterChip(selected=line in spellText.lines(),onClick={spellText=(if(line in spellText.lines())spellText.lines().filter{it!=line}else spellText.lines().filter{it.isNotBlank()}+line).joinToString("\n");persist()},label={Text("${spell.name} · ${spell.level}")})
+     }
+    }
     OutlinedTextField(spellText,{spellText=it;persist()},label={Text("Custom spells: Class | level | name")},modifier=Modifier.fillMaxWidth())
-    Text("One spell per line; level 0 is a cantrip. Spell lists and known/prepared limits are not yet enforced.")
+    Text("One spell per line; level 0 is a cantrip. Starter index is incomplete; custom entries allowed. Selection caps apply.")
     if(!validLoadout)Text("Check gold and spell entries.",color=MaterialTheme.colorScheme.error)
    }
    5 -> {
@@ -205,13 +220,13 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    OutlinedButton(enabled=step>0&&!busy,onClick={step--;persist()}) { Text("Previous") }
    Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;3->validChoices;4->validLoadout;else->validIdentity&&validProfile&&validStats&&validClasses&&validChoices&&validLoadout},onClick={
     if(step<5){step++;persist()} else {
-     try { onCreate(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,origin,activePicks,classes,edition,trained,backgroundSkills),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!)) { prefs.edit().remove("draft").apply() } }
+     try { onCreate(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,origin,activePicks,classes,edition,trained,backgroundSkills),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!,shield)) { prefs.edit().remove("draft").apply() } }
      catch(e:Exception){error=e.message?:"Invalid character"}
     }
    }) { Text(if(step==5)"Create character" else "Next") }
   }
  }
- if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();weapon="";armor="";gold="0";gear="";spellText="";persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+ if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;origin=List(6){0};trained=emptySet();backgroundSkills=emptySet();picks=emptyMap();weapon="";armor="";shield=false;gold="0";gear="";spellText="";persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
 }
 
 @Composable private fun ClassPicker(value:String,allowNone:Boolean=false,onPick:(String)->Unit){
