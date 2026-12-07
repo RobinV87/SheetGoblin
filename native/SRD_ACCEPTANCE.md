@@ -31,7 +31,7 @@ Status: I = implementation present, P = partial, M = manual reference only, O = 
 | Skill Versatility, extra language | 7 | I, OriginRules, OriginChoices | Duplicate and skill validation |
 | Half-Orc: Menacing | 7 | I, OriginRules | Skill checks |
 | Relentless Endurance | 7 | P, CombatDashboard | Trigger and death save reset |
-| Savage Attacks | 7 | M | Melee critical extra die |
+| Savage Attacks | 7 | P, WeaponDamage, SheetOverview | 2014 Half-Orc melee weapon crit adds one die; player confirms attack type and critical hit. WeaponDamageTest; Android device check pending |
 | Tiefling: Hellish Resistance | 7 | I, OriginCombat | Typed damage tests |
 | Infernal Legacy | 7 | P, OriginMagic, OriginTraits | Casting effects and all level transitions; OriginMagicTest |
 
@@ -85,4 +85,4 @@ OriginUpgradeTest checks legacy passthrough, resource fields, spent uses, HP and
 
 ## Final batch verification
 
-OriginTimedTest and RepeatMagicTest added. Existing custom fields on unchanged generated spells are merged; no destructive migration is intended. Full migration regression, Android device checks, critical extra die, contextual History expertise, optional Luck, clockwork devices, High Elf cantrip replacement, inspiration spending, language/tool completeness, and all other open rows above remain outstanding. Repeatable grants currently require a native origin and recorded advancement choices; 2014 isolation and duplicate feat eligibility require further validation. No phase completion claim.
+OriginTimedTest and RepeatMagicTest added. Existing custom fields on unchanged generated spells are merged; no destructive migration is intended. Full migration regression, Android device checks, contextual History expertise, optional Luck, clockwork devices, High Elf cantrip replacement, inspiration spending, language/tool completeness, and all other open rows above remain outstanding. Repeatable grants currently require a native origin and recorded advancement choices; 2014 isolation and duplicate feat eligibility require further validation. No phase completion claim.
