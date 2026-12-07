@@ -14,6 +14,18 @@ import org.json.JSONArray
 import kotlin.random.Random
 
 internal object CreatorRules {
+ fun withClasses(row:CharacterRecord,classes:List<ClassChoice>,scores:List<Int>,edition:String):CharacterRecord {
+  require(edition in listOf("2014","2024") && ClassRules.valid(classes,scores))
+  val root=JSONObject(row.payload)
+  val c=root.getJSONObject("character")
+  val level=classes.sumOf{it.level}
+  val hp=ClassRules.hp(classes,scores[2])
+  c.put("level",level).put("nativeRuleset",edition).put("class",classes.joinToString(" / "){it.name})
+   .put("nativeClasses",JSONArray(classes.map{JSONObject().put("name",it.name).put("level",it.level).put("subclass",if(it.level>=ClassRules.subclassLevel(it.name,edition))it.subclass else "")}))
+   .put("saveProficiencies",JSONArray(ClassRules.saves(classes,edition))).put("hp",hp)
+  root.getJSONObject("inventory").put("hp",JSONObject().put("current",hp).put("max",hp).put("temp",0))
+  return row.copy(payload=root.toString())
+ }
  fun roll(random: Random = Random.Default): Int = List(4) { random.nextInt(1,7) }.sorted().drop(1).sum()
  fun validScores(mode: String, scores: List<Int>): Boolean = scores.size == 6 && when(mode) {
   "Standard" -> scores.sorted() == CharacterMath.standard.sorted()
@@ -42,6 +54,13 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  var name by remember { mutableStateOf(draft.optString("name")) }
  var race by remember { mutableStateOf(draft.optString("race")) }
  var clazz by remember { mutableStateOf(draft.optString("class")) }
+ var edition by remember { mutableStateOf(draft.optString("edition","2014")) }
+ var primaryLevel by remember { mutableIntStateOf(draft.optInt("primaryLevel",1).coerceIn(1,20)) }
+ var subclass by remember { mutableStateOf(draft.optString("subclass")) }
+ var extra by remember { mutableStateOf(draft.optString("extra")) }
+ var extraLevel by remember { mutableIntStateOf(draft.optInt("extraLevel",1).coerceIn(1,19)) }
+ var extraSubclass by remember { mutableStateOf(draft.optString("extraSubclass")) }
+ val classes=listOf(ClassChoice(clazz,primaryLevel,subclass)) + if(extra.isBlank()) emptyList() else listOf(ClassChoice(extra,extraLevel,extraSubclass))
  var background by remember { mutableStateOf(draft.optString("background")) }
  var mode by remember { mutableStateOf(draft.optString("mode","Standard")) }
  var scores by remember { mutableStateOf(draft.optJSONArray("scores")?.let { a -> List(a.length()) { a.optInt(it) } }?.takeIf { it.size==6 } ?: CharacterMath.standard) }
@@ -50,11 +69,13 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  fun persist() {
   val data = JSONObject().put("step",step).put("name",name).put("race",race).put("class",clazz)
    .put("background",background).put("mode",mode).put("scores",JSONArray(scores))
+   .put("edition",edition).put("primaryLevel",primaryLevel).put("subclass",subclass).put("extra",extra).put("extraLevel",extraLevel).put("extraSubclass",extraSubclass)
   prefs.edit().putString("draft",data.toString()).apply()
  }
  fun swap(index: Int) { scores=scores.toMutableList().apply { val old=this[index];this[index]=this[index+1];this[index+1]=old };persist() }
  val validIdentity=name.trim().length in 1..120
- val validProfile=race.isNotBlank()&&clazz.isNotBlank()&&background.isNotBlank()
+ val validProfile=race.isNotBlank()&&clazz in ClassRules.rules&&background.isNotBlank()&&classes.sumOf{it.level}<=20&&classes.map{it.name}.distinct().size==classes.size
+ val validClasses=ClassRules.valid(classes,scores)
  val validStats=CreatorRules.validScores(mode,scores)
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -68,9 +89,19 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    0 -> { OutlinedTextField(name,{name=it;persist()},label={Text("Character name")},singleLine=true,modifier=Modifier.fillMaxWidth()) }
    1 -> {
     OutlinedTextField(race,{race=it;persist()},label={Text("Ancestry / race")},modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(clazz,{clazz=it;persist()},label={Text("Class")},modifier=Modifier.fillMaxWidth())
+    Row { listOf("2014","2024").forEach { e -> FilterChip(selected=edition==e,onClick={edition=e;persist()},label={Text(e)}) } }
+    Text("Starting class")
+    ClassPicker(clazz){clazz=it;subclass="";persist()}
+    Row { TextButton(enabled=primaryLevel>1,onClick={primaryLevel--;persist()}){Text("-")};Text("Level $primaryLevel");TextButton(enabled=primaryLevel<20,onClick={primaryLevel++;persist()}){Text("+")} }
+    if(clazz in ClassRules.rules && primaryLevel>=ClassRules.subclassLevel(clazz,edition)) OutlinedTextField(subclass,{subclass=it;persist()},label={Text("Subclass (custom)")})
+    Text("Optional second class")
+    ClassPicker(extra,allowNone=true){extra=it;extraSubclass="";persist()}
+    if(extra.isNotBlank()){
+     Row { TextButton(enabled=extraLevel>1,onClick={extraLevel--;persist()}){Text("-")};Text("Level $extraLevel");TextButton(enabled=extraLevel<19,onClick={extraLevel++;persist()}){Text("+")} }
+     if(extraLevel>=ClassRules.subclassLevel(extra,edition)) OutlinedTextField(extraSubclass,{extraSubclass=it;persist()},label={Text("Second subclass (custom)")})
+    }
     OutlinedTextField(background,{background=it;persist()},label={Text("Background")},modifier=Modifier.fillMaxWidth())
-    Text("Custom entries for now. Class rules and catalogs arrive in the next stage.")
+    Text("Ancestry, background and subclass names are custom. Total level must not exceed 20.")
    }
    2 -> {
     listOf("Standard","Point buy","Rolled").forEach { option ->
@@ -90,21 +121,33 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    }
    3 -> {
     Text(name,style=MaterialTheme.typography.titleLarge)
-    Text("$race · $clazz · $background · Level 1")
+    Text("$race · $clazz · $background · Level ${classes.sumOf{it.level}}")
+    if(validClasses){Text("Maximum HP: ${ClassRules.hp(classes,scores[2])}");Text("Saving throws: "+ClassRules.saves(classes,edition).joinToString())}else Text("Multiclass requirements not met. Return to ability scores or origins.",color=MaterialTheme.colorScheme.error)
     CharacterMath.abilities.forEachIndexed { i,key -> Text("$key: ${scores[i]}") }
-    Text("HP, proficiencies, equipment and spells must be configured manually until the next stages.")
+    Text("Skills, ancestry bonuses, feats, class features, equipment and spells still require manual configuration.")
    }
   }
   if(error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error)
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
    OutlinedButton(enabled=step>0&&!busy,onClick={step--;persist()}) { Text("Previous") }
-   Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;else->validIdentity&&validProfile&&validStats},onClick={
+   Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;else->validIdentity&&validProfile&&validStats&&validClasses},onClick={
     if(step<3){step++;persist()} else {
-     try { onCreate(CreatorRules.record(name,race,clazz,background,scores,mode)) { prefs.edit().remove("draft").apply() } }
+     try { onCreate(CreatorRules.withClasses(CreatorRules.record(name,race,clazz,background,scores,mode),classes,scores,edition)) { prefs.edit().remove("draft").apply() } }
      catch(e:Exception){error=e.message?:"Invalid character"}
     }
    }) { Text(if(step==3)"Create character" else "Next") }
   }
  }
- if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";background="";mode="Standard";scores=CharacterMath.standard;persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+ if(confirmReset) AlertDialog(onDismissRequest={confirmReset=false},title={Text("Discard draft?")},text={Text("All unfinished character choices will be cleared.")},confirmButton={TextButton(onClick={step=0;name="";race="";clazz="";edition="2014";primaryLevel=1;subclass="";extra="";extraLevel=1;extraSubclass="";background="";mode="Standard";scores=CharacterMath.standard;persist();confirmReset=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirmReset=false}){Text("Cancel")}})
+}
+
+@Composable private fun ClassPicker(value:String,allowNone:Boolean=false,onPick:(String)->Unit){
+ var expanded by remember{mutableStateOf(false)}
+ Box {
+  OutlinedButton(onClick={expanded=true}){Text(value.ifBlank{if(allowNone)"None" else "Select class"})}
+  DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
+   if(allowNone)DropdownMenuItem(text={Text("None")},onClick={onPick("");expanded=false})
+   ClassRules.rules.keys.forEach{key->DropdownMenuItem(text={Text(key)},onClick={onPick(key);expanded=false})}
+  }
+ }
 }
