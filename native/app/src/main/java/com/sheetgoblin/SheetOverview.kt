@@ -107,8 +107,7 @@ internal object SheetOverviewRules {
  }
  pendingCast?.let{(i,j)->AlertDialog(onDismissRequest={pendingCast=null},title={Text("Replace concentration?")},confirmButton={TextButton(enabled=!busy,onClick={runCatching{SheetActions.cast(record,i,j,true)}.onSuccess{onChange(it)}.onFailure{result=it.message?:"Cast failed"};pendingCast=null}){Text("Cast")}},dismissButton={TextButton(onClick={pendingCast=null}){Text("Cancel")}})}
  TextButton(onClick=onMagic){Text("Open spellbook")}
- SectionTitle("Active effects")
- SheetOverviewRules.objects(inv.optJSONArray("activeEffects")).forEach{e->Text("${e.optString("name")} · ${CharacterMath.signed(e.optInt("flat"))} ${e.optString("dice")}")}
+ EffectPanel(record,busy,onChange)
  PortraitPanel(record,busy,onChange)
  LevelPanel(record,busy,onChange)
  OutlinedButton(onClick={featuresOpen=!featuresOpen}){Text(if(featuresOpen)"Hide features & traits" else "Features & traits")}
