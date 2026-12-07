@@ -49,11 +49,15 @@ internal object OriginTraits {
  uses(name,edition,option,level,con).forEach{u->
  val id="origin:"+u.name;val prev=all.firstOrNull{it.optString("id")==id}
  val spent=if(prev==null)0 else (prev.optInt("max")-prev.optInt("remaining")).coerceAtLeast(0)
- result.put(JSONObject().put("id",id).put("name",u.name).put("max",u.max).put("remaining",(u.max-spent).coerceIn(0,u.max)).put("recharge",u.recharge).put("description",u.detail).put("canUndo",false).put("dice",JSONArray()))
+ result.put(JSONObject().put("id",id).put("name",u.name).put("max",u.max).put("remaining",(u.max-spent).coerceIn(0,u.max)).put("recharge",u.recharge).put("description",u.detail).put("canUndo",false).put("dice",""))
  }
  inv.put("combatResources",result)
  c.put("nativeOriginResistances",JSONArray(listOfNotNull(resistance(name,option))))
  c.put("nativeOriginCantrips",JSONArray(cantrips(name,edition,option)))
+ val languages=if(edition=="2014")listOf("Common")+when(name){"Hill Dwarf"->listOf("Dwarvish");"High Elf","Half-Elf"->listOf("Elvish");"Lightfoot Halfling"->listOf("Halfling");"Dragonborn"->listOf("Draconic");"Rock Gnome"->listOf("Gnomish");"Half-Orc"->listOf("Orc");"Tiefling"->listOf("Infernal");else->emptyList()} else listOf("Common")
+ c.put("nativeOriginLanguages",JSONArray(languages))
+ c.put("nativeOriginTools",JSONArray(if(name=="Rock Gnome"&&edition=="2014")listOf("Tinker's tools")else emptyList<String>()))
+ c.put("nativeOriginWeapons",JSONArray(when(name){"Hill Dwarf"->listOf("Battleaxe","Handaxe","Light hammer","Warhammer");"High Elf"->listOf("Longsword","Shortsword","Shortbow","Longbow");else->emptyList()}))
  return row.copy(payload=root.toString())
  }
 }
