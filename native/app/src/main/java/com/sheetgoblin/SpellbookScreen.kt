@@ -36,7 +36,7 @@ internal object SpellMath {
  fun concentrating(s:JSONObject)=s.optBoolean("concentration")||s.optString("duration").startsWith("concentration",true)
  fun cast(index:Int,slotIndex:Int){mutate{i->
   val s=array(i,"spells").getJSONObject(index);val l=s.optInt("level")
-  val method=when(slotIndex){-1->{require(l==0);"cantrip"};-2->{require(s.optBoolean("ritual")&&l>0);"ritual"};else->{val slot=array(i,"spellSlots").getJSONObject(slotIndex);require(!s.optBoolean("ritualOnly")&&SpellMath.eligible(l,slot.optInt("level"),slot.optInt("used"),slot.optInt("max"))){"Slot unavailable"};slot.put("used",slot.optInt("used")+1);"level ${slot.optInt("level")} slot"}}
+  val method=when(slotIndex){-3->{val resource=OriginMagic.free(i,s)?:error("No innate use");require(resource.optInt("remaining")>0);resource.put("remaining",resource.optInt("remaining")-1);"innate free use"};-1->{require(l==0);"cantrip"};-2->{require(s.optBoolean("ritual")&&l>0);"ritual"};else->{val slot=array(i,"spellSlots").getJSONObject(slotIndex);require(OriginMagic.slotAllowed(s)&&!s.optBoolean("ritualOnly")&&SpellMath.eligible(l,slot.optInt("level"),slot.optInt("used"),slot.optInt("max"))){"Slot unavailable"};slot.put("used",slot.optInt("used")+1);"level ${slot.optInt("level")} slot"}}
   if(concentrating(s)){end(i);i.put("concentration",JSONObject().put("name",s.optString("name")).put("rounds",JSONObject.NULL))}
   i.remove("undoSpend");log(i,"Cast ${s.optString("name")} · $method")
  }}
@@ -71,10 +71,11 @@ internal object SpellMath {
    Text("$sourceAbility · Attack ${CharacterMath.signed(sourceMod+pb)} · DC ${8+sourceMod+pb}")
    Text(if(s.optInt("level")==0)"Cantrip" else "Level ${s.optInt("level")}")
    Text(s.optString("description"))
-   Row{TextButton(enabled=!busy,onClick={mutate{val x=array(it,"spells").getJSONObject(index);x.put("prepared",!x.optBoolean("prepared"))}}){Text(if(s.optBoolean("prepared"))"Unprepare" else "Prepare")};TextButton(enabled=!busy,onClick={edit=index;name=s.optString("name");description=s.optString("description");level=s.optInt("level").toString();ritual=s.optBoolean("ritual");concentration=concentrating(s)}){Text("Edit")};TextButton(enabled=!busy,onClick={deletion="spells" to index}){Text("Remove")}}
+   Row{TextButton(enabled=!busy,onClick={mutate{val x=array(it,"spells").getJSONObject(index);x.put("prepared",!x.optBoolean("prepared"))}}){Text(if(s.optBoolean("prepared"))"Unprepare" else "Prepare")};TextButton(enabled=!busy&&!s.optBoolean("nativeOriginSpell"),onClick={edit=index;name=s.optString("name");description=s.optString("description");level=s.optInt("level").toString();ritual=s.optBoolean("ritual");concentration=concentrating(s)}){Text("Edit")};TextButton(enabled=!busy&&!s.optBoolean("nativeOriginSpell"),onClick={deletion="spells" to index}){Text("Remove")}}
    if(s.optInt("level")==0)OutlinedButton(enabled=!busy,onClick={request(index,-1)}){Text("Cast cantrip")}
    if(s.optBoolean("ritual")&&s.optInt("level")>0)OutlinedButton(enabled=!busy,onClick={request(index,-2)}){Text("Cast ritual")}
-   slots.forEachIndexed{j,slot->if(!s.optBoolean("ritualOnly")&&SpellMath.eligible(s.optInt("level"),slot.optInt("level"),slot.optInt("used"),slot.optInt("max")))OutlinedButton(enabled=!busy,onClick={request(index,j)}){Text("Cast using level ${slot.optInt("level")}"+if(slot.optBoolean("regainOnShortRest"))" pact slot" else " slot")}}
+   if((OriginMagic.free(inv,s)?.optInt("remaining")?:0)>0)OutlinedButton(enabled=!busy,onClick={request(index,-3)}){Text("Cast innate free use")}
+   slots.forEachIndexed{j,slot->if(OriginMagic.slotAllowed(s)&&!s.optBoolean("ritualOnly")&&SpellMath.eligible(s.optInt("level"),slot.optInt("level"),slot.optInt("used"),slot.optInt("max")))OutlinedButton(enabled=!busy,onClick={request(index,j)}){Text("Cast using level ${slot.optInt("level")}"+if(slot.optBoolean("regainOnShortRest"))" pact slot" else " slot")}}
   }}}}
   Text(if(edit==null)"Add custom spell" else "Edit spell",style=MaterialTheme.typography.titleLarge)
   OutlinedTextField(name,{name=it},label={Text("Spell name")})

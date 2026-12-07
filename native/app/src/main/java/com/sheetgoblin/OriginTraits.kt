@@ -58,6 +58,7 @@ internal object OriginTraits {
  c.put("nativeOriginLanguages",JSONArray((languages+(o.optJSONArray("extraLanguages")?.let{a->(0 until a.length()).map{a.getString(it)}}?:emptyList())).distinct()))
  c.put("nativeOriginTools",JSONArray(if(name=="Rock Gnome"&&edition=="2014")listOf("Tinker's tools")else listOf(o.optString("tool")).filter{it.isNotBlank()}))
  c.put("nativeOriginWeapons",JSONArray(when(name){"Hill Dwarf"->listOf("Battleaxe","Handaxe","Light hammer","Warhammer");"High Elf"->listOf("Longsword","Shortsword","Shortbow","Longbow");else->emptyList()}))
+ OriginMagic.sync(c,inv,o)
  return row.copy(payload=root.toString())
  }
 }

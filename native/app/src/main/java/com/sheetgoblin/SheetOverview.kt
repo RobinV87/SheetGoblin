@@ -49,16 +49,21 @@ internal object SheetOverviewRules {
  var quickMagic by remember(record.id){mutableStateOf(false)}
  var result by remember(record.id){mutableStateOf("")}
  var mode by remember(record.id){mutableStateOf("Normal")}
+ var rollContext by remember(record.id){mutableStateOf("Ability save")}
+ var contextMenu by remember{mutableStateOf(false)}
  var skillsOpen by remember(record.id){mutableStateOf(false)}
  var featuresOpen by remember(record.id){mutableStateOf(false)}
  var originReference by remember(record.id){mutableStateOf(false)}
  val context=androidx.compose.ui.platform.LocalContext.current
  fun roll(label:String,terms:List<SheetTerm>){
-  val a=Random.nextInt(1,21);val b=if(mode=="Normal")a else Random.nextInt(1,21)
-  val kept=when(mode){"Advantage"->maxOf(a,b);"Disadvantage"->minOf(a,b);else->a}
+  val racial=(label.endsWith(" save")&&OriginCombat.advantage(p,label.substringBefore(" "),rollContext))||(label.endsWith(" check")&&rollContext=="Escape grapple"&&OriginCombat.advantage(p,label.substringBefore(" "),rollContext))
+  val effective=if(racial)if(mode=="Disadvantage")"Normal" else "Advantage" else mode
+  fun die():Int{val v=Random.nextInt(1,21);return if(v==1&&p.optJSONObject("nativeOrigin")?.optString("name") in listOf("Halfling","Lightfoot Halfling"))Random.nextInt(1,21) else v}
+  val a=die();val b=if(effective=="Normal")a else die()
+  val kept=when(effective){"Advantage"->maxOf(a,b);"Disadvantage"->minOf(a,b);else->a}
   val target=when{label.endsWith(" attack")->"attack";label.endsWith(" save")->"save";label.endsWith(" check")->"check";else->"check"}
   val bonus=SheetOverviewRules.total(terms)+SheetActions.variable(inv,target)
-  result="$label: ${kept+bonus} (d20 $a"+(if(mode=="Normal")"" else ", $b; kept $kept")+", ${CharacterMath.signed(bonus)})"
+  result="$label: ${kept+bonus} (d20 $a"+(if(effective=="Normal")"" else ", $b; kept $kept")+", ${CharacterMath.signed(bonus)})"
   onChange(SheetOverviewRules.log(record,result))
  }
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -70,6 +75,7 @@ internal object SheetOverviewRules {
  val acTerms=SheetActions.armorTerms(p,inv)
  TextButton(onClick={detail="Armor class" to acTerms}){Text("AC ${SheetOverviewRules.total(acTerms)} · breakdown")}
  SectionTitle("Ability scores")
+ Box{OutlinedButton(onClick={contextMenu=true}){Text("Roll context: $rollContext")};DropdownMenu(expanded=contextMenu,onDismissRequest={contextMenu=false}){listOf("Ability save","Poison save","Charm save","Fear save","Magic save","Escape grapple").forEach{v->DropdownMenuItem(text={Text(v)},onClick={rollContext=v;contextMenu=false})}}}
  Row{listOf("Normal","Advantage","Disadvantage").forEach{m->FilterChip(selected=mode==m,onClick={mode=m},label={Text(m)},modifier=Modifier.weight(1f))}}
  CharacterMath.abilities.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{k->
   val terms=SheetOverviewRules.terms(p,k,false)
@@ -105,7 +111,8 @@ internal object SheetOverviewRules {
   val l=spell.optInt("level")
   if(l==0)TextButton(enabled=!busy,onClick={requestCast(i,-1)}){Text("Cast cantrip")}
   if(l>0&&spell.optBoolean("ritual"))TextButton(enabled=!busy,onClick={requestCast(i,-2)}){Text("Cast ritual")}
-  pools.forEachIndexed{j,slot->if(!spell.optBoolean("ritualOnly")&&SpellMath.eligible(l,slot.optInt("level"),slot.optInt("used"),slot.optInt("max")))TextButton(enabled=!busy,onClick={requestCast(i,j)}){Text("Cast level ${slot.optInt("level")}"+if(slot.optBoolean("regainOnShortRest"))" Pact" else "")}}
+  if((OriginMagic.free(inv,spell)?.optInt("remaining",0)?:0)>0)TextButton(enabled=!busy,onClick={requestCast(i,-3)}){Text("Cast innate free use")}
+  pools.forEachIndexed{j,slot->if(OriginMagic.slotAllowed(spell)&&!spell.optBoolean("ritualOnly")&&SpellMath.eligible(l,slot.optInt("level"),slot.optInt("used"),slot.optInt("max")))TextButton(enabled=!busy,onClick={requestCast(i,j)}){Text("Cast level ${slot.optInt("level")}"+if(slot.optBoolean("regainOnShortRest"))" Pact" else "")}}
  }
  pendingCast?.let{(i,j)->AlertDialog(onDismissRequest={pendingCast=null},title={Text("Replace concentration?")},confirmButton={TextButton(enabled=!busy,onClick={runCatching{SheetActions.cast(record,i,j,true)}.onSuccess{onChange(it)}.onFailure{result=it.message?:"Cast failed"};pendingCast=null}){Text("Cast")}},dismissButton={TextButton(onClick={pendingCast=null}){Text("Cancel")}})}
  TextButton(onClick=onMagic){Text("Open spellbook")}

@@ -26,8 +26,9 @@ internal object SheetActions {
   require(!concentrating(s)||inv.optJSONObject("concentration")==null||replace){"Confirm concentration replacement"}
   val method=when(slotIndex){
    -1->{require(level==0);"cantrip"}
+   -3->{val r=OriginMagic.free(inv,s)?:error("No innate use");require(r.optInt("remaining")>0);r.put("remaining",r.optInt("remaining")-1);"innate free use"}
    -2->{require(level>0&&s.optBoolean("ritual"));"ritual"}
-   else->{val slot=inv.getJSONArray("spellSlots").getJSONObject(slotIndex);require(!s.optBoolean("ritualOnly")&&SpellMath.eligible(level,slot.optInt("level"),slot.optInt("used"),slot.optInt("max")));slot.put("used",slot.optInt("used")+1);"level ${slot.optInt("level")} slot"}
+   else->{val slot=inv.getJSONArray("spellSlots").getJSONObject(slotIndex);require(OriginMagic.slotAllowed(s)&&!s.optBoolean("ritualOnly")&&SpellMath.eligible(level,slot.optInt("level"),slot.optInt("used"),slot.optInt("max")));slot.put("used",slot.optInt("used")+1);"level ${slot.optInt("level")} slot"}
   }
   if(concentrating(s)){
    val keep=JSONArray();SheetOverviewRules.objects(inv.optJSONArray("activeEffects")).filterNot{it.optBoolean("concentration")}.forEach{keep.put(it)}
