@@ -68,7 +68,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  fun readSet(key:String):Set<String> = draft.optJSONArray(key)?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}?:emptySet()
  var trained by remember { mutableStateOf(readSet("trained")) }
  var backgroundSkills by remember { mutableStateOf(readSet("backgroundSkills")) }
- var picks by remember { mutableStateOf(draft.optJSONObject("picks")?.let{o->o.keys().asSequence().associateWith{o.optString(it)}}?:emptyMap()) }
+ var picks by remember { mutableStateOf<Map<String,String>>(draft.optJSONObject("picks")?.let{o->o.keys().asSequence().map{it.toString()}.associateWith{key->o.optString(key)}}?:emptyMap()) }
  val slots=AdvancementRules.slots(classes,edition)
  val activePicks=picks.filterKeys{it in slots}
  val finalScores=AdvancementRules.finalScores(scores,origin,activePicks)
