@@ -56,6 +56,10 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  var customOrigin by remember { mutableStateOf(draft.optBoolean("customOrigin",draft.optString("race").isNotBlank() && OriginRules.find(draft.optString("edition","2014"),draft.optString("race"))==null)) }
  var extraLanguages by remember { mutableStateOf(draft.optString("extraLanguages")) }
  var skilled by remember { mutableStateOf(draft.optJSONArray("skilled")?.let{a->(0 until a.length()).map{a.optString(it)}.toSet()}?:emptySet()) }
+ var miList by remember { mutableStateOf(draft.optString("miList","Wizard")) }
+ var miA by remember { mutableStateOf(draft.optString("miA")) }
+ var miB by remember { mutableStateOf(draft.optString("miB")) }
+ var miSpell by remember { mutableStateOf(draft.optString("miSpell")) }
  var originFeat by remember { mutableStateOf(draft.optString("originFeat")) }
  var originAbility by remember { mutableStateOf(draft.optString("originAbility","CHA")) }
  var originCantrip by remember { mutableStateOf(draft.optString("originCantrip")) }
@@ -107,6 +111,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
   val data = JSONObject().put("step",step).put("name",name).put("race",race).put("class",clazz)
    .put("background",background).put("mode",mode).put("scores",JSONArray(scores))
    .put("edition",edition).put("primaryLevel",primaryLevel).put("subclass",subclass).put("extra",extra).put("extraLevel",extraLevel).put("extraSubclass",extraSubclass)
+  data.put("miList",miList).put("miA",miA).put("miB",miB).put("miSpell",miSpell)
   data.put("skilled",JSONArray(skilled.toList())).put("originFeat",originFeat).put("originAbility",originAbility).put("originCantrip",originCantrip)
   data.put("extraLanguages",extraLanguages).put("originTool",originTool)
   data.put("customOrigin",customOrigin).put("originOption",originOption).put("originSize",originSize).put("racialSkills",JSONArray(racialSkills.toList()))
@@ -116,7 +121,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  }
  fun swap(index: Int) { scores=scores.toMutableList().apply { val old=this[index];this[index]=this[index+1];this[index+1]=old };persist() }
  val validIdentity=name.trim().length in 1..120
- val validProfile=(rule?.name!="Human"||edition!="2024"||originFeat in OriginFeats.names)&&(rule?.name!="High Elf"||edition!="2014"||originCantrip.isNotBlank())&&(rule==null||OriginChoices.valid(rule.name,edition,extraLanguages,originTool))&&(customOrigin||rule!=null)&&(rule==null||rule.options.isEmpty()||originOption in rule.options)&&race.isNotBlank()&&clazz in ClassRules.rules&&background.isNotBlank()&&classes.sumOf{it.level}<=20&&classes.map{it.name}.distinct().size==classes.size
+ val validProfile=(rule?.name!="Human"||edition!="2024"||originFeat!="Magic Initiate"||MagicInitiate.valid(miList,miA,miB,miSpell,originAbility))&&(rule?.name!="Human"||edition!="2024"||originFeat in OriginFeats.names)&&(rule?.name!="High Elf"||edition!="2014"||originCantrip.isNotBlank())&&(rule==null||OriginChoices.valid(rule.name,edition,extraLanguages,originTool))&&(customOrigin||rule!=null)&&(rule==null||rule.options.isEmpty()||originOption in rule.options)&&race.isNotBlank()&&clazz in ClassRules.rules&&background.isNotBlank()&&classes.sumOf{it.level}<=20&&classes.map{it.name}.distinct().size==classes.size
  val validClasses=ClassRules.valid(classes,finalScores)
  val validChoices=(rule?.name!="Human"||edition!="2024"||originFeat!="Skilled"||OriginFeats.skilledValid(skilled,trained+backgroundSkills+racialSkills))&&OriginRules.validBonus(rule,edition,effectiveOrigin)&&validRacialSkills&&AdvancementRules.valid(scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule)
  val validStats=CreatorRules.validScores(mode,scores)
@@ -142,7 +147,8 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
       r.options.forEach{o->FilterChip(selected=originOption==o,onClick={originOption=o;persist()},label={Text(o)})}
       if(r.size=="Choice")listOf("Small","Medium").forEach{z->FilterChip(selected=originSize==z,onClick={originSize=z;persist()},label={Text(z)})}
       if(edition=="2024"&&r.name=="Human")OriginFeats.names.forEach{f->FilterChip(selected=originFeat==f,onClick={originFeat=f;persist()},label={Text(f)})}
-      if(edition=="2024"&&r.name in listOf("Elf","Gnome","Tiefling"))listOf("INT","WIS","CHA").forEach{a->FilterChip(selected=originAbility==a,onClick={originAbility=a;persist()},label={Text("Innate $a")})}
+      if(edition=="2024"&&r.name=="Human"&&originFeat=="Magic Initiate"){Text("Magic Initiate spell list");MagicInitiate.cantrips.keys.forEach{k->FilterChip(selected=miList==k,onClick={miList=k;miA="";miB="";miSpell="";persist()},label={Text(k)})};Text("Choose two cantrips");MagicInitiate.cantrips[miList].orEmpty().forEach{k->FilterChip(selected=k==miA||k==miB,onClick={when(k){miA->miA="";miB->miB="";else->if(miA.isBlank())miA=k else miB=k};persist()},label={Text(k)})};Text("Choose level 1 spell");MagicInitiate.spells[miList].orEmpty().forEach{k->FilterChip(selected=miSpell==k,onClick={miSpell=k;persist()},label={Text(k)})}}
+      if(edition=="2024"&&(r.name in listOf("Elf","Gnome","Tiefling")||r.name=="Human"&&originFeat=="Magic Initiate"))listOf("INT","WIS","CHA").forEach{a->FilterChip(selected=originAbility==a,onClick={originAbility=a;persist()},label={Text("Innate $a")})}
       if(edition=="2014"&&r.name=="High Elf")OutlinedTextField(originCantrip,{originCantrip=it;persist()},label={Text("Wizard cantrip")})
       val languageCount=OriginChoices.languageCount(r.name,edition)
       if(languageCount>0)OutlinedTextField(extraLanguages,{extraLanguages=it;persist()},label={Text("Additional languages ($languageCount, comma separated)")})
@@ -257,7 +263,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
    OutlinedButton(enabled=step>0&&!busy,onClick={step--;persist()}) { Text("Previous") }
    Button(enabled=!busy&&when(step){0->validIdentity;1->validProfile;2->validStats;3->validChoices;4->validLoadout;else->validIdentity&&validProfile&&validStats&&validClasses&&validChoices&&validLoadout},onClick={
     if(step<5){step++;persist()} else {
-     try { onCreate(OriginFeats.apply(OriginChoices.apply(OriginRules.apply(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!,shield),rule,edition,originOption,if(rule?.size=="Choice")originSize else rule?.size?:"Medium",racialSkills),extraLanguages,originTool),originFeat,originAbility,originCantrip,skilled)) { prefs.edit().remove("draft").apply() } }
+     try { val created=OriginFeats.apply(OriginChoices.apply(OriginRules.apply(StartingRules.apply(AdvancementRules.apply(CreatorRules.record(name,race,clazz,background,scores,mode),scores,effectiveOrigin,activePicks,classes,edition,trained,backgroundSkills,rule),classes,edition,weapon,armor,gold.toInt(),gear,spellEntries!!,shield),rule,edition,originOption,if(rule?.size=="Choice")originSize else rule?.size?:"Medium",racialSkills),extraLanguages,originTool),originFeat,originAbility,originCantrip,skilled);onCreate(if(rule?.name=="Human"&&edition=="2024"&&originFeat=="Magic Initiate")MagicInitiate.configure(created,miList,miA,miB,miSpell,originAbility)else created) { prefs.edit().remove("draft").apply() } }
      catch(e:Exception){error=e.message?:"Invalid character"}
     }
    }) { Text(if(step==5)"Create character" else "Next") }
