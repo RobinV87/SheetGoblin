@@ -1,4 +1,5 @@
 package com.sheetgoblin
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.Assert.*
@@ -36,10 +37,10 @@ class OriginUpgradeTest {
   assertEquals(row.id,upgraded.id)
   assertEquals(row.name,upgraded.name)
   assertEquals(2,root.getJSONObject("character").getJSONObject("nativeOrigin").getInt("schemaVersion"))
-  for(key in listOf("hp","concentration"))assertTrue(key,before.getJSONObject(key).similar(after.getJSONObject(key)))
-  for(key in listOf("items","journal","spellSlots","rollLog","activeEffects"))assertTrue(key,before.getJSONArray(key).similar(after.getJSONArray(key)))
+  for(key in listOf("hp","concentration"))assertEquals(key,plainJson(before.getJSONObject(key)),plainJson(after.getJSONObject(key)))
+  for(key in listOf("items","journal","spellSlots","rollLog","activeEffects"))assertEquals(key,plainJson(before.getJSONArray(key)),plainJson(after.getJSONArray(key)))
   val spells=after.getJSONArray("spells")
-  assertTrue(before.getJSONArray("spells").getJSONObject(0).similar(spells.getJSONObject(0)))
+  assertEquals(plainJson(before.getJSONArray("spells").getJSONObject(0)),plainJson(spells.getJSONObject(0)))
   val originSpell=(0 until spells.length()).map{spells.getJSONObject(it)}.single{it.optString("name")=="Hold Person"}
   assertEquals("spell:1",originSpell.getString("id"))
   assertEquals("Keep origin spell notes",originSpell.getString("notes"))
@@ -47,12 +48,20 @@ class OriginUpgradeTest {
   val resources=after.getJSONArray("combatResources")
   val uses=(0 until resources.length()).map{resources.getJSONObject(it)}
   assertEquals(0,uses.single{it.optString("id")=="origin:Hold Person"}.getInt("remaining"))
-  assertTrue(before.getJSONArray("combatResources").getJSONObject(1).similar(uses.single{it.optString("id")=="custom:1"}))
+  assertEquals(plainJson(before.getJSONArray("combatResources").getJSONObject(1)),plainJson(uses.single{it.optString("id")=="custom:1"}))
   assertEquals(upgraded,OriginUpgrade.upgrade(upgraded))
  }
 
  @Test fun anUnknownOriginChoiceIsNotGuessed(){
   val row=CharacterRecord(name="Unconfirmed",payload="""{"character":{"nativeOrigin":{"edition":"2024","name":"Tiefling","option":"Homebrew"}},"inventory":{"hp":{"current":2}}}""")
   assertEquals(row,OriginUpgrade.upgrade(row))
+ }
+
+ // Android's org.json stubs lack similar(); compare structure through the common API.
+ private fun plainJson(value:Any?):Any?=when(value){
+  is JSONObject->value.keys().asSequence().associateWith{plainJson(value.get(it))}
+  is JSONArray->(0 until value.length()).map{plainJson(value.get(it))}
+  JSONObject.NULL->null
+  else->value
  }
 }
