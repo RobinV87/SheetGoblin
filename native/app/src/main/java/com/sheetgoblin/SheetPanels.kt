@@ -98,7 +98,7 @@ internal object LevelRules {
  val c=JSONObject(record.payload).getJSONObject("character")
  val encoded=c.optString("nativePortrait")
  var error by remember(record.id){mutableStateOf("")}
- val bitmap=remember(encoded){runCatching{if(encoded.isBlank()||encoded.length>350000)null else {val bytes=Base64.decode(encoded,Base64.DEFAULT);val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts);if(opts.outWidth !in 1..1024||opts.outHeight !in 1..1024)null else BitmapFactory.decodeByteArray(bytes,0,bytes.size)}}.getOrNull()}
+ val bitmap=remember(encoded){decodePortrait(encoded)}
  fun save(value:String?){val root=JSONObject(record.payload);val ch=root.getJSONObject("character");if(value==null)ch.remove("nativePortrait") else ch.put("nativePortrait",value);onChange(record.copy(payload=root.toString()))}
  val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
   if(uri!=null&&!busy)runCatching{

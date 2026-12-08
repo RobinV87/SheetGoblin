@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
    }
   }
   Surface(Modifier.fillMaxSize()) {
-   Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+   Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=12.dp, vertical=8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
     val active = rows.firstOrNull { it.id == selected }?.let { runCatching { OriginUpgrade.upgrade(it) }.getOrDefault(it) }
     BackHandler(enabled=active!=null&&!busy){ when { editing->editing=false; journalOpen->journalOpen=false; spellbookOpen->spellbookOpen=false; inventoryOpen->inventoryOpen=false; else->selected=null } }
@@ -92,13 +92,7 @@ class MainActivity : ComponentActivity() {
       },onBack={creatorOpen=false})
      }
     } else if(active != null) {
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(active.name,style=MaterialTheme.typography.titleLarge);TextButton(enabled=!busy,onClick={selected=null;editing=false;inventoryOpen=false;spellbookOpen=false;journalOpen=false}){Text("Vault")}}
-     if(!editing) NavigationBar(containerColor=MaterialTheme.colorScheme.surface){
-      listOf("Sheet","Gear","Magic","Journal").forEachIndexed{index,label->
-       val current=when{journalOpen->3;spellbookOpen->2;inventoryOpen->1;else->0}
-       NavigationBarItem(selected=current==index,onClick={if(!busy){inventoryOpen=index==1;spellbookOpen=index==2;journalOpen=index==3}},icon={Text(listOf("⚔","▣","✦","▤")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)},enabled=!busy)
-      }
-     }
+     CharacterBanner(active,busy,onVault={selected=null;editing=false;inventoryOpen=false;spellbookOpen=false;journalOpen=false})
      Box(Modifier.weight(1f).fillMaxWidth()){
      if(editing) CharacterEditor(active, onSave = { updated ->
       scope.launch {
@@ -120,6 +114,15 @@ class MainActivity : ComponentActivity() {
        try { dao.update(updated) } catch(e:Exception) { message=e.message ?: "Save failed" } finally { busy=false }
       } }
      },onEdit={editing=true},onBack={selected=null},onInventory={inventoryOpen=true},onSpellbook={spellbookOpen=true},onJournal={journalOpen=true})
+     }
+     if(!editing) NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=WindowInsets(0,0,0,0)){
+      val current=when{journalOpen->3;spellbookOpen->2;inventoryOpen->1;else->0}
+      listOf("Sheet","Gear","Magic","Journal").forEachIndexed{index,label->
+       NavigationBarItem(selected=current==index,onClick={if(!busy){inventoryOpen=index==1;spellbookOpen=index==2;journalOpen=index==3}},icon={Text(listOf("⚔","▣","✦","▤")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)},enabled=!busy,
+        colors=NavigationBarItemDefaults.colors(selectedIconColor=if(index==2)Amethyst else Ember,selectedTextColor=Ember,
+         indicatorColor=if(index==2)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
+         unselectedIconColor=Parchment,unselectedTextColor=MaterialTheme.colorScheme.onSurfaceVariant))
+      }
      }
     } else {
      Text("SheetGoblin",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)

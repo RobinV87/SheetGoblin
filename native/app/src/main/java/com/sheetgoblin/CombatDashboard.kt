@@ -3,9 +3,13 @@ package com.sheetgoblin
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import org.json.JSONArray
@@ -61,20 +65,40 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  val skills=profile.optJSONArray("skillProficiencies")?:JSONArray()
  fun contains(a:JSONArray,s:String)=(0 until a.length()).any{a.optString(it).equals(s,true)}
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Character sheet",style=MaterialTheme.typography.headlineMedium);OutlinedButton(onClick=onEdit,enabled=!busy){Text("Edit sheet")}}
-  Text("Level $level · ${profile.optString("class")} · PB +$pb")
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){StatTile("Armor class",LoadoutRules.effectiveAc(inv,mod("DEX"),inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?:profile.optInt("ac",10)).toString(),Modifier.weight(1f));StatTile("Initiative",CharacterMath.signed(mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0),Modifier.weight(1f));StatTile("Speed",OriginTimed.speed(profile.optInt("speed",30),inv).toString()+" ft",Modifier.weight(1f))}
+  val combatStats=listOf(
+   "AC" to LoadoutRules.effectiveAc(inv,mod("DEX"),inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?:profile.optInt("ac",10)).toString(),
+   "Initiative" to CharacterMath.signed(mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0),
+   "Speed" to (OriginTimed.speed(profile.optInt("speed",30),inv).toString()+" ft"),
+   "PB" to CharacterMath.signed(pb)
+  )
+  BoxWithConstraints(Modifier.fillMaxWidth()){
+   val columns=if(maxWidth>=336.dp&&LocalDensity.current.fontScale<=1.2f)4 else 2
+   Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+    combatStats.chunked(columns).forEach{group->
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+      group.forEach{(label,value)->StatTile(label,value,Modifier.weight(1f))}
+     }
+    }
+   }
+  }
 
-  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(enabled=!busy,onClick={rest="short"}){Text("Short rest")};OutlinedButton(enabled=!busy,onClick={rest="long"}){Text("Long rest")}}
-  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   Text("Hit points",style=MaterialTheme.typography.titleMedium)
+  FieldPanel(Modifier.fillMaxWidth(),accent=Amethyst){
+   Text("Hit points",style=MaterialTheme.typography.titleMedium,color=Amethyst)
    Text("${health.current} / ${health.max}",style=MaterialTheme.typography.headlineLarge)
    LinearProgressIndicator(progress={if(max>0)health.current.toFloat()/max else 0f},modifier=Modifier.fillMaxWidth())
-   Text("Temporary HP: ${health.temp}")
-   OutlinedTextField(amount,{amount=it},label={Text("Amount")},singleLine=true)
-   Box{OutlinedButton(onClick={damageMenu=true}){Text("Damage type: $damageType")};DropdownMenu(expanded=damageMenu,onDismissRequest={damageMenu=false}){OriginCombat.damageTypes.forEach{t->DropdownMenuItem(text={Text(t)},onClick={damageType=t;damageMenu=false})}}}
+   Text("Temporary HP: ${health.temp}",color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+    OutlinedTextField(amount,{amount=it},label={Text("Amount")},singleLine=true,modifier=Modifier.weight(1f),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+    Box(Modifier.weight(1.4f)){
+     OutlinedButton(onClick={damageMenu=true},modifier=Modifier.fillMaxWidth(),shape=CutCorners){Text("Type: $damageType")}
+     DropdownMenu(expanded=damageMenu,onDismissRequest={damageMenu=false}){OriginCombat.damageTypes.forEach{t->DropdownMenuItem(text={Text(t)},onClick={damageType=t;damageMenu=false})}}
+    }
+   }
    if(n!=null&&OriginCombat.damage(n,damageType,character)!=n)Text("After resistance: "+OriginCombat.damage(n,damageType,character))
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(enabled=!busy&&n!=null,onClick={setHealth(health.damage(OriginCombat.damage(n!!,damageType,character)))}){Text("Damage")};Button(enabled=!busy&&n!=null,onClick={setHealth(health.heal(n!!))}){Text("Heal")}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    Button(enabled=!busy&&n!=null,onClick={setHealth(health.damage(OriginCombat.damage(n!!,damageType,character)))},modifier=Modifier.weight(1f),shape=CutCorners){Text("Damage")}
+    Button(enabled=!busy&&n!=null,onClick={setHealth(health.heal(n!!))},modifier=Modifier.weight(1f),shape=CutCorners){Text("Heal")}
+   }
    if(n!=null&&n>0&&OriginCombat.canUseStoneEndurance(character,inv)){
     OutlinedButton(enabled=!busy,onClick={
      change{c,i->
@@ -90,7 +114,11 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
    }
    if(health.current==0&&max>0&&endurance!=null)OutlinedButton(enabled=!busy,onClick={change{_,i->val r=SheetOverviewRules.objects(i.optJSONArray("combatResources")).first{it.optString("id")=="origin:Relentless Endurance"};r.put("remaining",r.optInt("remaining")-1);i.getJSONObject("hp").put("current",1)}}){Text("Relentless Endurance (if not killed outright)")}
    OutlinedButton(enabled=!busy&&n!=null,onClick={setHealth(health.copy(temp=n!!))}){Text("Set temporary HP")}
-  }}
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedButton(enabled=!busy,onClick={rest="short"},modifier=Modifier.weight(1f),shape=CutCorners){Text("Short rest")}
+   OutlinedButton(enabled=!busy,onClick={rest="long"},modifier=Modifier.weight(1f),shape=CutCorners){Text("Long rest")}
+  }
   SheetOverview(record,busy,onChange,onEdit,onSpellbook,onInventory)
   var showCombatSettings by remember(record.id){mutableStateOf(false)}
   OutlinedButton(onClick={showCombatSettings=!showCombatSettings}){Text(if(showCombatSettings)"Hide combat settings" else "Combat settings")}
