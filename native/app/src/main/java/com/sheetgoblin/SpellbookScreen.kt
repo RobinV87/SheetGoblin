@@ -1,4 +1,5 @@
 package com.sheetgoblin
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -33,6 +34,7 @@ internal fun availableCastMethods(s:JSONObject,inv:JSONObject,slots:List<JSONObj
   }
  }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable internal fun SpellbookScreen(record:CharacterRecord,busy:Boolean,onChange:(CharacterRecord)->Unit,onBack:()->Unit){
  val root=remember(record.payload){JSONObject(record.payload)}
  val inv=root.getJSONObject("inventory")

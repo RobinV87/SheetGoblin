@@ -8,7 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -33,18 +33,7 @@ internal val Ember = Color(0xFFFF9C49)
 internal val Amethyst = Color(0xFFD9ADE5)
 internal val BrassLine = Color(0xFF9B7A65)
 
-internal val CutCorners=GenericShape { size,_->
- val cut=minOf(size.width,size.height)*0.15f
- moveTo(cut,0f)
- lineTo(size.width-cut,0f)
- lineTo(size.width,cut)
- lineTo(size.width,size.height-cut)
- lineTo(size.width-cut,size.height)
- lineTo(cut,size.height)
- lineTo(0f,size.height-cut)
- lineTo(0f,cut)
- close()
-}
+internal val CutCorners=CutCornerShape(8.dp)
 
 private val palette=darkColorScheme(
  primary=Ember,onPrimary=Color(0xFF281305),primaryContainer=Color(0xFF542C1C),onPrimaryContainer=Parchment,
