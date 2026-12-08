@@ -54,6 +54,7 @@ private data class WeaponDamagePrompt(val name:String,val dice:String,val modifi
  var mode by remember(record.id){mutableStateOf("Normal")}
  var rollContext by remember(record.id){mutableStateOf("Ability save")}
  var contextMenu by remember{mutableStateOf(false)}
+ var abilitiesOpen by remember(record.id){mutableStateOf(false)}
  var skillsOpen by remember(record.id){mutableStateOf(false)}
  var featuresOpen by remember(record.id){mutableStateOf(false)}
  var originReference by remember(record.id){mutableStateOf(false)}
@@ -69,15 +70,14 @@ private data class WeaponDamagePrompt(val name:String,val dice:String,val modifi
    onChange(SheetOverviewRules.log(record,result))
   }
  }
- Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-  Text("${p.optString("race")} · ${p.optString("background")}",style=MaterialTheme.typography.labelLarge)
-  Text("${p.optString("class")} · Level $level",style=MaterialTheme.typography.titleLarge)
-  Text("XP ${p.optInt("xp",c.optInt("xp"))} · Proficiency +$pb")
-  Row{TextButton(enabled=!busy,onClick=onEdit){Text("Edit profile")};TextButton(onClick=onGear){Text("Equipment")};TextButton(onClick=onMagic){Text("Spellbook")}}
- }}
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+  TextButton(enabled=!busy,onClick=onEdit){Text("Edit sheet")}
+  Text("XP ${p.optInt("xp",c.optInt("xp"))}",modifier=Modifier.padding(top=14.dp),style=MaterialTheme.typography.bodySmall)
+ }
  val acTerms=SheetActions.armorTerms(p,inv)
  TextButton(onClick={detail="Armor class" to acTerms}){Text("AC ${SheetOverviewRules.total(acTerms)} · breakdown")}
- SectionTitle("Ability scores")
+ DisclosureRow("Abilities & saves",abilitiesOpen,{abilitiesOpen=!abilitiesOpen})
+ if(abilitiesOpen){
  Box{OutlinedButton(onClick={contextMenu=true}){Text("Roll context: $rollContext")};DropdownMenu(expanded=contextMenu,onDismissRequest={contextMenu=false}){listOf("Ability save","Poison save","Charm save","Fear save","Magic save","Escape grapple").forEach{v->DropdownMenuItem(text={Text(v)},onClick={rollContext=v;contextMenu=false})}}}
  Row{listOf("Normal","Advantage","Disadvantage").forEach{m->FilterChip(selected=mode==m,onClick={mode=m},label={Text(m)},modifier=Modifier.weight(1f))}}
  CharacterMath.abilities.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{k->
@@ -91,8 +91,9 @@ private data class WeaponDamagePrompt(val name:String,val dice:String,val modifi
    TextButton(onClick={detail="$k save" to save}){Text("Details")}
   }}
  }}}
+ }
  if(result.isNotBlank())Text(result,color=MaterialTheme.colorScheme.primary)
- OutlinedButton(onClick={skillsOpen=!skillsOpen}){Text(if(skillsOpen)"Hide skills" else "Skills & proficiency")}
+ DisclosureRow("Skills & proficiency",skillsOpen,{skillsOpen=!skillsOpen})
  if(skillsOpen){
   val map=mapOf("Acrobatics" to "DEX","Animal Handling" to "WIS","Arcana" to "INT","Athletics" to "STR","Deception" to "CHA","History" to "INT","Insight" to "WIS","Intimidation" to "CHA","Investigation" to "INT","Medicine" to "WIS","Nature" to "INT","Perception" to "WIS","Performance" to "CHA","Persuasion" to "CHA","Religion" to "INT","Sleight of Hand" to "DEX","Stealth" to "DEX","Survival" to "WIS")
   map.forEach{(name,k)->val terms=SheetOverviewRules.terms(p,k,SheetOverviewRules.trained(p,"skillProficiencies",name));Row{TextButton(enabled=!busy,onClick={roll(name,terms+SheetActions.effectTerms(inv,"check"))},modifier=Modifier.weight(1f)){Text("$name ${CharacterMath.signed(SheetOverviewRules.total(terms))}")};TextButton(onClick={detail=name to terms}){Text("Details")}}}
@@ -156,7 +157,7 @@ private data class WeaponDamagePrompt(val name:String,val dice:String,val modifi
  EffectPanel(record,busy,onChange)
  PortraitPanel(record,busy,onChange)
  LevelPanel(record,busy,onChange)
- OutlinedButton(onClick={featuresOpen=!featuresOpen}){Text(if(featuresOpen)"Hide features & traits" else "Features & traits")}
+ DisclosureRow("Features & traits",featuresOpen,{featuresOpen=!featuresOpen})
  if(featuresOpen){
  FeatManagement(record,busy,onChange)
  p.optJSONObject("nativeOrigin")?.let{o->OutlinedButton(onClick={originReference=!originReference}){Text(if(originReference)"Hide SRD origin reference" else "Read SRD origin reference")};if(originReference){val reference=remember(o.optString("edition")){runCatching{OriginReference.read(context,o.optString("edition"))}.getOrElse{"Reference unavailable"}};Text(reference)}}
