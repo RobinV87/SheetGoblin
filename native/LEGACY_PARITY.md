@@ -28,3 +28,9 @@ Do not call native 1.0 ready until representative legacy characters can be creat
 
 ## Scope
 Static review of eleven legacy modules and eight native modules. No exhaustive catalog license review, runtime tests or complete repository inventory performed. Gaps are findings from inspected modules, not proof of absence across all branches.
+
+## Creator parity pass
+- The native wizard now uses separately generated spell indexes from the bundled SRD 5.1 and 5.2.1, with source-page references and excerpts. Rebuild them with `python native/tools/build_creator_spells.py`. The assets contain excerpts, not a fully validated mechanics implementation.
+- Guided starting equipment uses independent 2014 choices and 2024 packages, or manual entry. Names, quantities, gold, and supported attack and armor data transfer to the saved sheet.
+- Preset backgrounds grant the skills, tools and origin feat from the selected edition; custom backgrounds remain available. 5.1 publishes only Acolyte as a complete background in the SRD; 5.2.1 publishes Acolyte, Criminal, Sage and Soldier. The legacy commercial/third-party catalogs are not copied.
+- Remaining gaps include specialist class choices/automation, full multiclass proficiency parity, complete subclass rules, exact spell restrictions for 2014 Eldritch Knight and Arcane Trickster, comprehensive item stats and optional legacy source material. Test the wizard and signed upgrade on a phone before replacing the original app.

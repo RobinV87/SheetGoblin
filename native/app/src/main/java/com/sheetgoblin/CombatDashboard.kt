@@ -67,7 +67,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
   val combatStats=listOf(
    "AC" to LoadoutRules.effectiveAc(inv,mod("DEX"),inv.optJSONObject("armorClass")?.optInt("value",profile.optInt("ac",10))?:profile.optInt("ac",10)).toString(),
-   "Initiative" to CharacterMath.signed(mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0),
+   "Initiative" to CharacterMath.signed(mod("DEX")+if(CreatorContent.hasFeat(character,"Alert"))pb else 0),
    "Speed" to (OriginTimed.speed(profile.optInt("speed",30),inv).toString()+" ft"),
    "PB" to CharacterMath.signed(pb)
   )
@@ -128,7 +128,7 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   OutlinedTextField(ac,{ac=it},label={Text("Base armor class")})
   OutlinedTextField(speed,{speed=it},label={Text("Speed (ft)")})
   OutlinedButton(enabled=!busy&&ac.toIntOrNull()?.let{it in 0..99}==true&&speed.toIntOrNull()?.let{it in 0..999}==true,onClick={change{c,i->val p=c.optJSONObject("sheet")?:c;p.put("speed",speed.toInt());val armor=i.optJSONObject("armorClass")?:JSONObject();armor.put("value",ac.toInt());i.put("armorClass",armor);i.put("nativeAutoAc",false)}}){Text("Save combat stats")}
-  Text("Initiative ${CharacterMath.signed(mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0)}")
+  Text("Initiative ${CharacterMath.signed(mod("DEX")+if(CreatorContent.hasFeat(character,"Alert"))pb else 0)}")
   }
   SectionTitle("Death saves")
   for(k in listOf("successes","failures")){
@@ -142,9 +142,9 @@ internal data class Health(val current:Int,val max:Int,val temp:Int) {
   if(OriginTimed.active(inv,"origin:Stonecunning"))Text("Tremorsense 60 ft while touching stone")
   OutlinedTextField(condition,{condition=it},label={Text("Condition")})
   Button(enabled=!busy&&condition.isNotBlank()&&condition.length<=80&&!(condition.trim().equals("Magical sleep",true)&&OriginCombat.immuneToMagicalSleep(character)),onClick={change{_,i->val a=i.optJSONArray("conditions")?:JSONArray();a.put(condition.trim());i.put("conditions",a);if(condition.trim().equals("Incapacitated",true))OriginTimed.end(i,"origin:Draconic Flight")};condition=""}){Text("Add condition")}
-  OutlinedButton(enabled=!busy,onClick={check("Initiative",mod("DEX")+if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert")pb else 0)}){Text("Roll initiative")}
+  OutlinedButton(enabled=!busy,onClick={check("Initiative",mod("DEX")+if(CreatorContent.hasFeat(character,"Alert"))pb else 0)}){Text("Roll initiative")}
   if(inv.has("nativeInitiative"))Text("Current initiative: "+inv.optInt("nativeInitiative"))
-  if(character.optJSONObject("nativeOrigin")?.optString("feat")=="Alert"&&inv.optBoolean("nativeAlertSwapPending")){OutlinedTextField(allyInitiative,{allyInitiative=it},label={Text("Ally initiative")});FilterChip(selected=allyEligible,onClick={allyEligible=!allyEligible},label={Text("Willing ally, same combat, neither incapacitated")});Button(enabled=!busy&&allyEligible&&allyInitiative.toIntOrNull()!=null&&!contains(conditions,"Incapacitated"),onClick={change{_,i->val old=i.optInt("nativeInitiative");i.put("nativeInitiative",allyInitiative.toInt()).remove("nativeAlertSwapPending");roll="Initiative swapped; ally takes $old"};allyEligible=false}){Text("Swap initiative")}}
+  if(CreatorContent.hasFeat(character,"Alert")&&inv.optBoolean("nativeAlertSwapPending")){OutlinedTextField(allyInitiative,{allyInitiative=it},label={Text("Ally initiative")});FilterChip(selected=allyEligible,onClick={allyEligible=!allyEligible},label={Text("Willing ally, same combat, neither incapacitated")});Button(enabled=!busy&&allyEligible&&allyInitiative.toIntOrNull()!=null&&!contains(conditions,"Incapacitated"),onClick={change{_,i->val old=i.optInt("nativeInitiative");i.put("nativeInitiative",allyInitiative.toInt()).remove("nativeAlertSwapPending");roll="Initiative swapped; ally takes $old"};allyEligible=false}){Text("Swap initiative")}}
   if(roll.isNotEmpty())Text(roll)
   if(rest.isNotEmpty())AlertDialog(onDismissRequest={rest=""},title={Text("Confirm $rest rest")},text={Text(if(rest=="long")"Restore HP and eligible resources. Clear temporary HP." else "Recharge short-rest resources. Apply hit-die healing manually.")},confirmButton={TextButton(onClick={
    val long=rest=="long";change{c,i->

@@ -15,7 +15,7 @@ internal object LoadoutRules {
   "soldier"->"Insignia\nCommon clothes" to 10
   else->"Common clothes" to 0
  }
- fun armorBase(name:String,dex:Int)=when(name){"Leather armor"->11+dex;"Scale mail"->14+minOf(2,dex);"Chain mail"->16;else->10+dex}
+ fun armorBase(name:String,dex:Int)=when(name.lowercase()){"leather armor"->11+dex;"studded leather armor"->12+dex;"chain shirt"->13+minOf(2,dex);"scale mail"->14+minOf(2,dex);"chain mail"->16;else->10+dex}
  fun armorWeight(name:String)=when(name){"Leather armor"->10;"Scale mail"->45;"Chain mail"->55;else->0}
  fun effectiveAc(inv:JSONObject,dex:Int,manual:Int):Int{
   val items=inv.optJSONArray("items")
