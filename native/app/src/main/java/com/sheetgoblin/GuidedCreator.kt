@@ -130,7 +130,7 @@ internal fun GuidedCreator(busy: Boolean, onCreate: (CharacterRecord, () -> Unit
  var spellText by remember { mutableStateOf(draft.optString("spellText")) }
  var manualGear by remember{mutableStateOf(draft.optBoolean("manualGear",
   draft.optString("weapon").isNotBlank()||draft.optString("armor").isNotBlank()||draft.optString("gear").isNotBlank()||draft.optInt("gold")>0||draft.optBoolean("shield")))}
- var gearPicks by remember{mutableStateOf(draft.optJSONObject("gearPicks")?.let{o->o.keys().asSequence().associateWith{o.optInt(it)}}?:emptyMap())}
+ var gearPicks by remember{mutableStateOf<Map<String,Int>>(draft.optJSONObject("gearPicks")?.let{o->o.keys().asSequence().map{it.toString()}.associateWith{key->o.optInt(key)}}?:emptyMap())}
  var bardInstrument by remember{mutableStateOf(draft.optString("bardInstrument","Lute"))}
  val equipmentGroups=remember(clazz,edition,bg,bardInstrument,classTools,bgGaming){
   CreatorContent.groups(clazz,edition,bg,bardInstrument,classTools.firstOrNull()?:"Woodcarver's Tools",bgGaming)

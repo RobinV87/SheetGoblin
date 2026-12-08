@@ -101,7 +101,7 @@ private data class WeaponDamagePrompt(val name:String,val dice:String,val modifi
  SectionTitle("Equipped attacks")
  val weapons=SheetOverviewRules.objects(inv.optJSONArray("items")).filter{it.optBoolean("equipped")&&it.optString("category")=="weapon"&&it.optString("locationId").isEmpty()}
  if(weapons.isEmpty())Text("No equipped weapons")
- if(CreatorContent.hasFeat(character,"Savage Attacker")){Text(if(inv.optBoolean("nativeSavageSpent"))"Savage Attacker spent this turn" else "Savage Attacker available");TextButton(enabled=!busy,onClick={val copy=JSONObject(record.payload);copy.getJSONObject("inventory").remove("nativeSavageSpent");onChange(record.copy(payload=copy.toString()))}){Text("Start next turn")}}
+ if(CreatorContent.hasFeat(c,"Savage Attacker")){Text(if(inv.optBoolean("nativeSavageSpent"))"Savage Attacker spent this turn" else "Savage Attacker available");TextButton(enabled=!busy,onClick={val copy=JSONObject(record.payload);copy.getJSONObject("inventory").remove("nativeSavageSpent");onChange(record.copy(payload=copy.toString()))}){Text("Start next turn")}}
  fun rollWeapon(weapon:WeaponDamagePrompt,critical:Boolean,meleeWeaponAttack:Boolean=false){
   val damage=WeaponDamage.roll(weapon.dice,weapon.modifier,c,critical,meleeWeaponAttack){Random.nextInt(1,it+1)}
   val label=if(critical)"critical damage" else "damage"
@@ -123,7 +123,7 @@ private data class WeaponDamagePrompt(val name:String,val dice:String,val modifi
    TextButton(enabled=!busy&&hasDice,onClick={rollWeapon(weapon,false)}){Text("Roll damage · ${weapon.dice.ifBlank{"Not configured"}}")}
    if(hasDice)TextButton(enabled=!busy,onClick={if(WeaponDamage.hasSavageAttacks(c))pendingCritical=weapon else rollWeapon(weapon,true)}){Text("Roll critical")}
   }
-  if(CreatorContent.hasFeat(character,"Savage Attacker")&&hasDice)
+  if(CreatorContent.hasFeat(c,"Savage Attacker")&&hasDice)
    TextButton(enabled=!busy&&!inv.optBoolean("nativeSavageSpent"),onClick={
     val copy=JSONObject(record.payload);copy.getJSONObject("inventory").put("nativeSavageSpent",true)
     val damage=OriginActions.weaponDamage(weapon.dice,weapon.modifier,true){Random.nextInt(1,it+1)}
